@@ -1,4 +1,21 @@
-function getKeySym(keyName){
+/*
+ * Copyright 2022 KylinSoft Co., Ltd.
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+function getKeySym(keyName) {
     var keySymList = {
         "shift": 1,
         "caps": 2,
@@ -9,17 +26,17 @@ function getKeySym(keyName){
     return keySymList[keyName.toLowerCase()]
 }
 
-function getModifierKeyStates(){
+function getModifierKeyStates() {
     var result = 0
-    result += shiftState=="NORMAL" ? 0 : getKeySym("shift")
-    result += capslockState=="NORMAL" ? 0 : getKeySym("caps")
-    result += ctrlState=="NORMAL" ? 0 : getKeySym("ctrl")
-    result += altState=="NORMAL"? 0 : getKeySym("alt")
-    result += winState=="NORMAL"? 0 : getKeySym("win")
+    result += shiftState == "NORMAL" ? 0 : getKeySym("shift")
+    result += capslockState == "NORMAL" ? 0 : getKeySym("caps")
+    result += ctrlState == "NORMAL" ? 0 : getKeySym("ctrl")
+    result += altState == "NORMAL" ? 0 : getKeySym("alt")
+    result += winState == "NORMAL" ? 0 : getKeySym("win")
     return result
 }
 
-function getKeyCode(keyName){
+function getKeyCode(keyName) {
     var keyCodeList = {
         "esc": 0xff1b,
         "tab": 0xff09,
@@ -49,9 +66,9 @@ function getKeyCode(keyName){
         "f11": 0xffc8,
         "f12": 0xffc9
     }
-    if(keyCodeList.hasOwnProperty(keyName.toLowerCase())){
+    if (keyCodeList.hasOwnProperty(keyName.toLowerCase())) {
         return keyCodeList[keyName.toLowerCase()]
-    }else{
+    } else {
         return keyName[0].charCodeAt(0)
     }
 }
