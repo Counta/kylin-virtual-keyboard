@@ -1,7 +1,7 @@
 Source: kylin-virtual-keyboard
 Section: x11
 Priority: optional
-Maintainer: hanteng <hanteng@kylinos.cn>
+Maintainer: Kylin Team <team+kylin@tracker.debian.org>
 Uploaders: hanteng <hanteng@kylinos.cn>
 Build-Depends: debhelper (>=11~),
                libfcitx5-qt-dev,
