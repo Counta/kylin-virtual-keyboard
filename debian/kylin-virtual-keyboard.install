@@ -1,0 +1,3 @@
+data/org.fcitx.Fcitx5.VirtualKeyboard.service usr/share/dbus-1/services/.
+debian/kylin-virtual-keyboard-xwayland /usr/bin/.
+debian/kylin-virtual-keyboard.desktop /etc/xdg/autostart/

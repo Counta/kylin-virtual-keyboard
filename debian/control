@@ -1,0 +1,23 @@
+Source: kylin-virtual-keyboard
+Section: x11
+Priority: optional
+Maintainer: hanteng <hanteng@kylinos.cn>
+Uploaders: hanteng <hanteng@kylinos.cn>
+Build-Depends: debhelper (>=11~),
+               libfcitx5-qt-dev,
+               libkf5windowsystem-dev,
+               qml-module-qtquick-controls2,
+               qt5-qmake,
+               qtbase5-dev,
+               qtdeclarative5-dev
+Standards-Version: 4.1.4
+Homepage: https://gitee.com/openkylin/community/tree/master/sig/InputMethod
+
+Package: kylin-virtual-keyboard
+Architecture: any
+Multi-Arch: foreign
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: Kylin Virtual Keyboard.
+ Virtual keyboard based on fcitx5 InputMethod Framework.
+ If you want to use this project, please ensure
+ that your system has fcitx5 installed.
