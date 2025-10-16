@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -15,21 +15,166 @@
  * this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "virtualkeyboardview.h"
-
+#include "virtualkeyboard/virtualkeyboardview.h"
 #include <QQmlContext>
 #include <QQuickItem>
+#include "screenmanager.h"
+#include "virtualkeyboardsettings/virtualkeyboardsettings.h"
 
-VirtualKeyboardView::VirtualKeyboardView(QObject *manager, QObject *model)
-    : view_(new QQuickView()) {
-    init(manager, model);
+VirtualKeyboardView::VirtualKeyboardView(
+    QObject &manager, QObject &model,
+    std::unique_ptr<PlacementModeManager> placementModeManager,
+    std::unique_ptr<ExpansionGeometryManager> expansionGeometryManager,
+    std::unique_ptr<FloatGeometryManager> floatGeometryManager)
+    : manager_(manager), model_(model),
+      placementModeManager_(std::move(placementModeManager)),
+      expansionGeometryManager_(std::move(expansionGeometryManager)),
+      floatGeometryManager_(std::move(floatGeometryManager)) {
 
-    connectSignals();
-
-    view_->show();
+    connect(placementModeManager_.get(),
+            &PlacementModeManager::isFloatModeChanged, this,
+            &VirtualKeyboardView::isFloatModeChanged);
+    connect(floatGeometryManager_.get(), &FloatGeometryManager::viewMoved, this,
+            &VirtualKeyboardView::move);
+    connect(floatGeometryManager_.get(), &FloatGeometryManager::viewResized,
+            this, &VirtualKeyboardView::resize);
+    connect(
+        &VirtualKeyboardSettings::getInstance(),
+        &VirtualKeyboardSettings::animationAvailabilityChanged, this, [this]() {
+            if (!VirtualKeyboardSettings::getInstance().isAnimationEnabled() &&
+                view_) {
+                view_->setOpacity(1.0f);
+            }
+        });
+    initState();
+    if (VirtualKeyboardSettings::getInstance().isPreloadViewEnabled()) {
+        KVKBD_INFO("will preload quickview");
+        initView();
+    }
 }
 
 VirtualKeyboardView::~VirtualKeyboardView() {
+    destroyView();
+    if (view_ != nullptr) {
+        view_.release()->deleteLater();
+    }
+
+    currentState_.reset();
+    visibleState_.reset();
+    hidingState_.reset();
+    showingState_.reset();
+    invisibleState_.reset();
+    flippingState_.reset();
+}
+
+void VirtualKeyboardView::moveBy(int offsetX, int offsetY) {
+    if (!isFloatMode()) {
+        return;
+    }
+
+    floatGeometryManager_->moveBy(offsetX, offsetY);
+}
+
+void VirtualKeyboardView::endDrag() {
+    if (!isFloatMode()) {
+        return;
+    }
+
+    floatGeometryManager_->endDrag();
+}
+
+QRect VirtualKeyboardView::geometry() const {
+    return getCurrentGeometryManager().geometry();
+}
+
+QRect VirtualKeyboardView::screenGeometry() const {
+    return getCurrentGeometryManager().screenGeometry();
+}
+
+void VirtualKeyboardView::updateGeometry() {
+    if (!isVisible()) {
+        return;
+    }
+
+    view_->setGeometry(geometry());
+
+    emitContentGeometrySignals();
+}
+
+void VirtualKeyboardView::updateExpansionFlippingStartGeometry() {
+    auto geometry = floatGeometryManager_->geometry();
+    view_->setGeometry(geometry.x(), view_->y(), geometry.width(),
+                       geometry.height());
+
+    emitContentGeometrySignals();
+}
+
+void VirtualKeyboardView::move(int x, int y) {
+    if (!view_) {
+        KVKBD_WARN("view_ is null!");
+        return;
+    }
+    view_->setX(x);
+    view_->setY(y);
+}
+
+void VirtualKeyboardView::resize() { updateGeometry(); }
+
+void VirtualKeyboardView::initView() {
+    const auto preloadViewEnabled =
+        VirtualKeyboardSettings::getInstance().isPreloadViewEnabled();
+    if (view_ != nullptr && preloadViewEnabled) {
+        return;
+    }
+    KVKBD_INFO("preloadViewEnabled:{}", preloadViewEnabled);
+
+    view_.reset(new QQuickView());
+
+    view_->rootContext()->setContextProperty("manager", &manager_);
+    view_->rootContext()->setContextProperty("model", &model_);
+    view_->rootContext()->setContextProperty("view", this);
+
+    view_->setTitle("kylin-virtual-keyboard");
+    view_->setColor(QColor(Qt::transparent));
+    view_->setSource(QUrl("qrc:/qml/VirtualKeyboard.qml"));
+    view_->setFlags(Qt::Window | Qt::WindowDoesNotAcceptFocus |
+                    Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint |
+                    Qt::BypassWindowManagerHint);
+
+    view_->setGeometry(calculateInitialGeometry());
+    setViewOpacity();
+
+    connectSignals();
+}
+
+QRect VirtualKeyboardView::calculateInitialGeometry() {
+    auto geo = geometry();
+    auto screenHeight = getScreenRelativeHeight();
+
+    int normalizedY = std::min(screenHeight, geo.y() + geo.height());
+
+    return QRect(geo.x(), normalizedY, geo.width(), geo.height());
+}
+
+int VirtualKeyboardView::getScreenHeight() {
+    return ScreenManager::getPrimaryScreenSize().height();
+}
+
+int VirtualKeyboardView::getScreenRelativeHeight() {
+    auto screenRect = screenGeometry();
+    return screenRect.y() + screenRect.height();
+}
+
+void VirtualKeyboardView::connectSignals() {
+    auto *rootObject = view_->rootObject();
+
+    connect(this, SIGNAL(updateCandidateArea(const QVariant &, int)),
+            rootObject, SIGNAL(qmlUpdateCandidateList(QVariant, int)));
+    connect(this, SIGNAL(imDeactivated()), rootObject,
+            SIGNAL(qmlImDeactivated()));
+}
+
+void VirtualKeyboardView::destroyView() {
     if (view_ == nullptr) {
         return;
     }
@@ -38,44 +183,34 @@ VirtualKeyboardView::~VirtualKeyboardView() {
         view_->hide();
     }
 
-    view_.release()->deleteLater();
+    if (!VirtualKeyboardSettings::getInstance().isPreloadViewEnabled()) {
+        view_.release()->deleteLater();
+    }
 }
 
-QRect VirtualKeyboardView::geometry() const { return view_->geometry(); }
-
-void VirtualKeyboardView::move(int x, int y) {
-    view_->setX(x);
-    view_->setY(y);
+void VirtualKeyboardView::emitContentGeometrySignals() {
+    emit contentHeightChanged();
+    emit contentWidthChanged();
 }
 
-void VirtualKeyboardView::resize(int width, int height) {
-    view_->setWidth(width);
-    view_->setHeight(height);
+int VirtualKeyboardView::getContentWidth() {
+    return getCurrentGeometryManager().getViewContentWidth();
 }
 
-void VirtualKeyboardView::init(QObject *manager, QObject *model) {
-    view_->rootContext()->setContextProperty("manager", manager);
-    view_->rootContext()->setContextProperty("model", model);
-
-    view_->setColor(QColor(Qt::transparent));
-    view_->setSource(QUrl("qrc:/qml/VirtualKeyboard.qml"));
-    view_->setFlags(Qt::Window | Qt::WindowDoesNotAcceptFocus |
-                    Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint |
-                    Qt::BypassWindowManagerHint);
+int VirtualKeyboardView::getContentHeight() {
+    return getCurrentGeometryManager().getViewContentHeight();
 }
 
-void VirtualKeyboardView::connectSignals() {
-    auto *rootObject = view_->rootObject();
+void VirtualKeyboardView::setViewOpacity() {
+    if (VirtualKeyboardSettings::getInstance().isAnimationEnabled()) {
+        view_->setOpacity(isFloatMode() ? 0.0f : 1.0f);
+    }
+}
 
-    connect(this, SIGNAL(updatePreeditArea(const QString &)), rootObject,
-            SIGNAL(qmlUpdatePreedit(QString)));
-    connect(this, SIGNAL(updateCandidateArea(const QVariant &, int)),
-            rootObject, SIGNAL(qmlUpdateCandidateList(QVariant, int)));
-    connect(this, SIGNAL(imDeactivated()), rootObject,
-            SIGNAL(qmlImDeactivated()));
-
-    connect(this, SIGNAL(expansionModeEntered()), rootObject,
-            SIGNAL(qmlEnterExpansionPlacementMode()));
-    connect(this, SIGNAL(floatModeEntered()), rootObject,
-            SIGNAL(qmlEnterFloatPlacementMode()));
+GeometryManager &VirtualKeyboardView::getCurrentGeometryManager() const {
+    if (isFloatMode()) {
+        return *floatGeometryManager_;
+    } else {
+        return *expansionGeometryManager_;
+    }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -22,28 +22,50 @@
 
 #include "geometrymanager/geometrymanager.h"
 #include "virtualkeyboardentry/floatbuttonstrategy.h"
+#include "virtualkeyboardsettings/virtualkeyboardsettings.h"
+
+static const QString floatButtonGroup = "floatButton";
+static const QString floatButtonEnabledKey = "floatButtonEnabled";
 
 VirtualKeyboardEntryManager::VirtualKeyboardEntryManager(
     VirtualKeyboardManager &virtualKeyboardManager,
     const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService)
     : virtualKeyboardManager_(virtualKeyboardManager),
       floatButtonManager_(new FloatButtonManager(virtualKeyboardManager,
-                                                 fcitxVirtualKeyboardService)) {
-    initTrayIcon(fcitxVirtualKeyboardService);
+                                                 fcitxVirtualKeyboardService,
+                                                 floatButtonSettings_)),
+      trayIconEntry_(new VirtualKeyboardTrayIcon(virtualKeyboardManager_,
+                                                 fcitxVirtualKeyboardService)),
+      keyboardServiceProxy_(new KeyboardServiceProxy()) {
+    initTrayIconStrategy();
+
+    moveValueFromLocalSettings();
 
     initFloatButtonContextMenuAndAction();
 
     connectSignals();
 
-    floatButtonManager_->loadFloatButtonAvailability();
+    floatButtonManager_->updateFloatButtonEnabled(
+        VirtualKeyboardSettings::getInstance().isFloatButtonEnabled());
 }
 
 VirtualKeyboardEntryManager::~VirtualKeyboardEntryManager() = default;
 
-void VirtualKeyboardEntryManager::initTrayIcon(
-    const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService) {
-    trayIconEntry_.reset(new VirtualKeyboardTrayIcon(
-        virtualKeyboardManager_, fcitxVirtualKeyboardService));
+void VirtualKeyboardEntryManager::initTrayIconStrategy() {
+    alwaysShowStrategy_ = std::make_shared<AlwaysShowStrategy>();
+    neverShowStrategy_ = std::make_shared<NeverShowStrategy>();
+    keyboardStatusStrategy_ = std::make_shared<KeyboardStatusStrategy>();
+
+    auto showPolicy = VirtualKeyboardSettings::getInstance().trayIconShow();
+    KVKBD_INFO("trayIcon showPolicy:{}", showPolicy.toStdString());
+
+    if (showPolicy == "NeverShow") {
+        updateStrategy(neverShowStrategy_);
+    } else if (showPolicy == "AlwaysShow") {
+        updateStrategy(alwaysShowStrategy_);
+    } else if (showPolicy == "ShowWhenKeyboardIsConnected") {
+        updateStrategy(keyboardStatusStrategy_);
+    }
 }
 
 void VirtualKeyboardEntryManager::initFloatButtonContextMenuAndAction() {
@@ -72,16 +94,20 @@ void VirtualKeyboardEntryManager::connectSignals() {
             this, [this]() {
                 updateFloatButtonContextMenuAction(
                     ":/floatbutton/img/disablefloatbutton.svg",
-                    tr("Disable the float button"),
-                    [this]() { floatButtonManager_->disableFloatButton(); });
+                    tr("Disable the float button"), []() {
+                        VirtualKeyboardSettings::getInstance()
+                            .updateFloatButtonAvailability(false);
+                    });
             });
 
     connect(floatButtonManager_.get(), &FloatButtonManager::floatButtonDisabled,
             this, [this]() {
                 updateFloatButtonContextMenuAction(
                     ":/floatbutton/img/enablefloatbutton.svg",
-                    tr("Enable the float button"),
-                    [this]() { floatButtonManager_->enableFloatButton(); });
+                    tr("Enable the float button"), []() {
+                        VirtualKeyboardSettings::getInstance()
+                            .updateFloatButtonAvailability(true);
+                    });
             });
 
     connect(&virtualKeyboardManager_,
@@ -93,6 +119,33 @@ void VirtualKeyboardEntryManager::connectSignals() {
 
                 trayIconEntry_->hideContextMenu();
             });
+
+    connect(&VirtualKeyboardSettings::getInstance(),
+            &VirtualKeyboardSettings::requestFloatButtonEnabled, this,
+            [this]() {
+                virtualKeyboardManager_.hideVirtualKeyboard();
+                floatButtonManager_->enableFloatButton();
+            });
+
+    connect(&VirtualKeyboardSettings::getInstance(),
+            &VirtualKeyboardSettings::requestFloatButtonDisabled, this,
+            [this]() { floatButtonManager_->disableFloatButton(); });
+
+    connect(&VirtualKeyboardSettings::getInstance(),
+            &VirtualKeyboardSettings::neverShowTrayIcon, this,
+            [this]() { updateStrategy(neverShowStrategy_); });
+
+    connect(&VirtualKeyboardSettings::getInstance(),
+            &VirtualKeyboardSettings::alwaysShowTrayIcon, this,
+            [this]() { updateStrategy(alwaysShowStrategy_); });
+
+    connect(&VirtualKeyboardSettings::getInstance(),
+            &VirtualKeyboardSettings::showTrayIconWhenKeyboardisConnected, this,
+            [this]() { updateStrategy(keyboardStatusStrategy_); });
+
+    connect(keyboardServiceProxy_.get(),
+            &KeyboardServiceProxy::kbdStatusChanged, this,
+            [this]() { updateTrayVisibility(); });
 }
 
 void VirtualKeyboardEntryManager::updateFloatButtonContextMenuAction(
@@ -102,4 +155,88 @@ void VirtualKeyboardEntryManager::updateFloatButtonContextMenuAction(
     floatButtonContextMenuAction_->setText(text);
 
     actionTriggeredCallback_ = std::move(callback);
+}
+
+void VirtualKeyboardEntryManager::moveValueFromLocalSettings() {
+    if (!floatButtonSettings_.contains(floatButtonEnabledKey)) {
+        return;
+    }
+
+    const bool value =
+        floatButtonSettings_.getValue(floatButtonGroup, floatButtonEnabledKey)
+            .value<bool>();
+
+    floatButtonSettings_.remove(floatButtonEnabledKey);
+
+    VirtualKeyboardSettings::getInstance().updateFloatButtonAvailability(value);
+}
+
+void VirtualKeyboardEntryManager::updateStrategy(
+    std::shared_ptr<TrayIconStrategy> newStrategy) {
+    // 更新当前策略
+    currenTrayIconStrategy_ = newStrategy;
+
+    // 更新托盘图标可用性
+    updateTrayExistence();
+
+    // 更新图标可见性
+    updateTrayVisibility();
+}
+
+void VirtualKeyboardEntryManager::updateTrayExistence() {
+    if (trayIconEntry_ == nullptr) {
+        KVKBD_WARN("trayIconEntry_ is null!");
+        return;
+    }
+
+    const bool shouldCreate = currenTrayIconStrategy_->shouldCreateTray();
+
+    if (shouldCreate && !trayIconEntry_->isInit()) {
+        trayIconEntry_->initTrayIcon();
+        if (floatButtonContextMenu_) {
+            trayIconEntry_->setContextMenu(floatButtonContextMenu_.get());
+        }
+    } else if (!shouldCreate && trayIconEntry_->isInit()) {
+        trayIconEntry_->destroyTrayIcon();
+    }
+}
+
+void VirtualKeyboardEntryManager::updateTrayVisibility() {
+    const auto needMonitor = currenTrayIconStrategy_->needsKeyboardMonitor();
+    int kbdCount = 0;
+    if (needMonitor) {
+        kbdCount = getKeyboardCount(true);
+    }
+    const auto shouldShow = currenTrayIconStrategy_->shouldShowTray(kbdCount);
+    KVKBD_INFO("need monitor keyboard:{}, should show trayIcon:{}", needMonitor,
+               shouldShow);
+    trayIconEntry_->changeTrayIconVisibility(shouldShow);
+}
+
+int VirtualKeyboardEntryManager::getKeyboardCount(const bool &sync) {
+    if (!keyboardServiceProxy_) {
+        KVKBD_WARN("keyboardServiceProxy_ is null!");
+        return 0;
+    }
+    int currentKbdCount = 0;
+    auto kbdNumcall = keyboardServiceProxy_->GetKbdCount();
+    auto kbdNumcallwatcher = new QDBusPendingCallWatcher(kbdNumcall, this);
+    QObject::connect(kbdNumcallwatcher, &QDBusPendingCallWatcher::finished,
+                     this, [&](QDBusPendingCallWatcher *watcher) {
+                         watcher->deleteLater();
+                         QDBusPendingReply<int> reply = *watcher;
+                         if (!reply.isError()) {
+                             if (currentKbdCount != reply) {
+                                 currentKbdCount = reply;
+                             }
+                         } else {
+                             KVKBD_WARN("getKeyboardCount(),reply error:{}",
+                                        reply.error().message().toStdString());
+                         }
+                     });
+    if (sync) {
+        kbdNumcallwatcher->waitForFinished();
+    }
+    KVKBD_INFO("currentKbdCount:{}", currentKbdCount);
+    return currentKbdCount;
 }

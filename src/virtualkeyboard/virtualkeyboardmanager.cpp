@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -20,6 +20,11 @@
 #include <QGuiApplication>
 #include <QScreen>
 
+#include "animation/disabledanimator.h"
+#include "animation/enabledanimator.h"
+#include "animation/expansionanimationfactory.h"
+#include "animation/floatanimationfactory.h"
+#include "virtualkeyboardsettings/virtualkeyboardsettings.h"
 #include "virtualkeyboardstrategy.h"
 
 VirtualKeyboardManager::VirtualKeyboardManager(
@@ -28,39 +33,40 @@ VirtualKeyboardManager::VirtualKeyboardManager(
     initVirtualKeyboardModel();
 
     initAppInputAreaManager();
-    initPlacementModeManager();
-    initGeometryManager();
+
+    initVirtualKeyboardView();
 
     initScreenSignalConnections();
-    initPlacementModeManagerSignalConnections();
 }
 
 VirtualKeyboardManager::~VirtualKeyboardManager() {
     hideVirtualKeyboard();
 
-    placementModeManager_.reset();
-    floatGeometryManager_.reset();
-    expansionGeometryManager_.reset();
     appInputAreaManager_.reset();
 
+    view_.reset();
     model_.reset();
 }
 
 void VirtualKeyboardManager::showVirtualKeyboard() {
-    if (virtualkeyboardVisible_) {
+    if (isVirtualKeyboardVisible()) {
         return;
     }
-    initView();
-    virtualkeyboardVisible_ = true;
+
+    view_->show();
+
     visibiltyChanged();
 }
 
 void VirtualKeyboardManager::hideVirtualKeyboard() {
-    if (!virtualkeyboardVisible_) {
+    if (!isVirtualKeyboardVisible()) {
         return;
     }
-    virtualkeyboardVisible_ = false;
-    destoryView();
+
+    appInputAreaManager_->fallInputArea();
+
+    view_->hide();
+
     visibiltyChanged();
 }
 
@@ -72,30 +78,28 @@ void VirtualKeyboardManager::hide() {
     hideVirtualKeyboardCallback_();
 }
 
-void VirtualKeyboardManager::flipPlacementMode() {
-    placementModeManager_->flipPlacementMode();
-}
+void VirtualKeyboardManager::flipPlacementMode() { view_->flip(); }
 
 void VirtualKeyboardManager::moveBy(int offsetX, int offsetY) {
-    floatGeometryManager_->moveBy(offsetX, offsetY);
+    view_->moveBy(offsetX, offsetY);
 }
 
-void VirtualKeyboardManager::endDrag() { floatGeometryManager_->endDrag(); }
+void VirtualKeyboardManager::endDrag() { view_->endDrag(); }
 
 void VirtualKeyboardManager::visibiltyChanged() {
-    emit virtualKeyboardVisibiltyChanged(virtualkeyboardVisible_);
+    emit virtualKeyboardVisibiltyChanged(isVirtualKeyboardVisible());
 }
 
 bool VirtualKeyboardManager::isVirtualKeyboardVisible() const {
-    return virtualkeyboardVisible_;
+    return view_->isVisible();
 }
 
 void VirtualKeyboardManager::updatePreeditCaret(int index) {
-    emit model_->updatePreeditCaret(index);
+    model_->setPreeditCaret(index);
 }
 
 void VirtualKeyboardManager::updatePreeditArea(const QString &preeditText) {
-    emit model_->updatePreeditArea(preeditText);
+    model_->setPreeditText(preeditText);
 }
 
 void VirtualKeyboardManager::updateCandidateArea(
@@ -119,43 +123,62 @@ void VirtualKeyboardManager::notifyIMListChanged() {
 }
 
 void VirtualKeyboardManager::processResolutionChangedEvent() {
-    if (virtualkeyboardVisible_) {
-        placementModeManager_->updatePlacementMode();
+    if (isVirtualKeyboardVisible()) {
+        view_->updateGeometry();
+        raiseInputAreaIfNecessary();
     }
-}
-
-void VirtualKeyboardManager::initView() {
-    view_.reset(new VirtualKeyboardView(this, model_.get()));
-
-    connectSignals();
-
-    placementModeManager_->updatePlacementMode();
-}
-
-void VirtualKeyboardManager::destoryView() {
-    appInputAreaManager_->fallInputArea();
-
-    if (view_ == nullptr) {
-        return;
-    }
-
-    view_.reset();
 }
 
 void VirtualKeyboardManager::initAppInputAreaManager() {
     appInputAreaManager_.reset(new AppInputAreaManager(this));
 }
 
-void VirtualKeyboardManager::initPlacementModeManager() {
-    placementModeManager_.reset(new PlacementModeManager(viewSettings_));
+std::unique_ptr<PlacementModeManager>
+VirtualKeyboardManager::createPlacementModeManager() {
+    return std::unique_ptr<PlacementModeManager>(
+        new PlacementModeManager(viewSettings_));
 }
 
-void VirtualKeyboardManager::initGeometryManager() {
-    floatGeometryManager_.reset(new FloatGeometryManager(
+Scaler VirtualKeyboardManager::createFloatModeScaler() {
+    return Scaler(
+        []() {
+            return VirtualKeyboardSettings::getInstance()
+                .calculateVirtualKeyboardScaleFactor();
+        },
+        []() {
+            return VirtualKeyboardSettings::getInstance()
+                .calculateVirtualKeyboardScaleFactor();
+        },
+        []() {
+            return VirtualKeyboardSettings::getInstance()
+                .calculateVirtualKeyboardScaleFactor();
+        });
+}
+
+Scaler VirtualKeyboardManager::createExpansionModeScaler() {
+    return Scaler([]() { return 1.0f; },
+                  []() {
+                      return VirtualKeyboardSettings::getInstance()
+                          .calculateVirtualKeyboardScaleFactor();
+                  },
+                  []() {
+                      return VirtualKeyboardSettings::getInstance()
+                          .calculateVirtualKeyboardScaleFactor();
+                  });
+}
+
+std::unique_ptr<ExpansionGeometryManager>
+VirtualKeyboardManager::createExpansionGeometryManager() {
+    return std::unique_ptr<ExpansionGeometryManager>(
+        new ExpansionGeometryManager(createExpansionModeScaler()));
+}
+
+std::unique_ptr<FloatGeometryManager>
+VirtualKeyboardManager::createFloatGeometryManger() {
+    return std::unique_ptr<FloatGeometryManager>(new FloatGeometryManager(
         std::unique_ptr<FloatGeometryManager::Strategy>(
             new VirtualKeyboardStrategy()),
-        viewSettings_));
-    expansionGeometryManager_.reset(new ExpansionGeometryManager());
+        viewSettings_, createFloatModeScaler()));
 }
 
 void VirtualKeyboardManager::initVirtualKeyboardModel() {
@@ -165,48 +188,46 @@ void VirtualKeyboardManager::initVirtualKeyboardModel() {
             SLOT(hideVirtualKeyboard()));
 }
 
+void VirtualKeyboardManager::initVirtualKeyboardView() {
+    view_.reset(new VirtualKeyboardView(
+        *this, *model_, createPlacementModeManager(),
+        createExpansionGeometryManager(), createFloatGeometryManger()));
+    view_->setAnimator(createAnimator());
+
+    connectVirtualKeyboardModelSignals();
+
+    connectVirtualKeyboardViewSignals();
+
+    connectVirtualKeyboardSettingsSignals();
+}
+
 void VirtualKeyboardManager::connectVirtualKeyboardModelSignals() {
-    connect(model_.get(), SIGNAL(updatePreeditArea(const QString &)),
-            view_.get(), SIGNAL(updatePreeditArea(const QString &)));
     connect(model_.get(), SIGNAL(updateCandidateArea(const QVariant &, int)),
             view_.get(), SIGNAL(updateCandidateArea(const QVariant &, int)));
     connect(model_.get(), SIGNAL(imDeactivated()), view_.get(),
             SIGNAL(imDeactivated()));
 }
 
-void VirtualKeyboardManager::connectGeometryManagerSignals() {
-    connect(expansionGeometryManager_.get(), SIGNAL(viewMoved(int, int)),
-            view_.get(), SLOT(move(int, int)));
-    connect(expansionGeometryManager_.get(), SIGNAL(viewResized(int, int)),
-            view_.get(), SLOT(resize(int, int)));
-    connect(floatGeometryManager_.get(), SIGNAL(viewMoved(int, int)),
-            view_.get(), SLOT(move(int, int)));
-    connect(floatGeometryManager_.get(), SIGNAL(viewResized(int, int)),
-            view_.get(), SLOT(resize(int, int)));
+void VirtualKeyboardManager::connectVirtualKeyboardViewSignals() {
+    connect(
+        view_.get(), &VirtualKeyboardView::raiseAppRequested, this,
+        [this]() { appInputAreaManager_->raiseInputArea(view_->geometry()); });
+
+    connect(view_.get(), &VirtualKeyboardView::fallAppRequested, this,
+            [this]() { appInputAreaManager_->fallInputArea(); });
 }
 
-void VirtualKeyboardManager::connectPlacementModeManagerSignals() {
-    connect(placementModeManager_.get(), SIGNAL(expansionModeEntered()),
-            view_.get(), SIGNAL(expansionModeEntered()));
+void VirtualKeyboardManager::connectVirtualKeyboardSettingsSignals() {
+    connect(&VirtualKeyboardSettings::getInstance(),
+            &VirtualKeyboardSettings::scaleFactorChanged, view_.get(),
+            [this]() {
+                view_->updateGeometry();
+                raiseInputAreaIfNecessary();
+            });
 
-    connect(placementModeManager_.get(), SIGNAL(floatModeEntered()),
-            view_.get(), SIGNAL(floatModeEntered()));
-}
-
-void VirtualKeyboardManager::connectSignals() {
-    connectVirtualKeyboardModelSignals();
-
-    connectPlacementModeManagerSignals();
-
-    connectGeometryManagerSignals();
-}
-
-void VirtualKeyboardManager::raiseInputArea() {
-    appInputAreaManager_->raiseInputArea(view_->geometry());
-}
-
-void VirtualKeyboardManager::fallInputArea() {
-    appInputAreaManager_->fallInputArea();
+    connect(&VirtualKeyboardSettings::getInstance(),
+            &VirtualKeyboardSettings::animationAvailabilityChanged, this,
+            [this]() { view_->setAnimator(createAnimator()); });
 }
 
 void VirtualKeyboardManager::initScreenSignalConnections() {
@@ -215,14 +236,48 @@ void VirtualKeyboardManager::initScreenSignalConnections() {
             SLOT(processResolutionChangedEvent()));
 }
 
-void VirtualKeyboardManager::initPlacementModeManagerSignalConnections() {
-    connect(placementModeManager_.get(), SIGNAL(expansionModeEntered()),
-            expansionGeometryManager_.get(), SLOT(updateGeometry()));
-    connect(placementModeManager_.get(), SIGNAL(expansionModeEntered()), this,
-            SLOT(raiseInputArea()));
+void VirtualKeyboardManager::raiseInputAreaIfNecessary() {
+    if (!view_->isVisible()) {
+        return;
+    }
 
-    connect(placementModeManager_.get(), SIGNAL(floatModeEntered()),
-            floatGeometryManager_.get(), SLOT(updateGeometry()));
-    connect(placementModeManager_.get(), SIGNAL(floatModeEntered()), this,
-            SLOT(fallInputArea()));
+    if (view_->isFloatMode()) {
+        return;
+    }
+
+    appInputAreaManager_->raiseInputArea(view_->geometry());
+}
+
+std::unique_ptr<AnimationFactory>
+VirtualKeyboardManager::createAnimationFactory() {
+    if (view_->isFloatMode()) {
+        return std::unique_ptr<AnimationFactory>(new FloatAnimationFactory());
+    } else {
+        return std::unique_ptr<AnimationFactory>(
+            new ExpansionAnimationFactory());
+    }
+}
+
+std::unique_ptr<Animator> VirtualKeyboardManager::createEnabledAnimator() {
+    auto animator = std::unique_ptr<EnabledAnimator>(new EnabledAnimator(
+        [this]() { return view_->isFloatMode(); }, createAnimationFactory()));
+
+    EnabledAnimator *enabledAnimator = animator.get();
+    connect(view_.get(), &VirtualKeyboardView::isFloatModeChanged,
+            enabledAnimator, [this, enabledAnimator]() {
+                enabledAnimator->setAnimationFactory(createAnimationFactory());
+            });
+
+    return animator;
+}
+std::unique_ptr<Animator> VirtualKeyboardManager::createDisabledAnimator() {
+    return std::unique_ptr<Animator>(new DisabledAnimator());
+}
+
+std::unique_ptr<Animator> VirtualKeyboardManager::createAnimator() {
+    if (VirtualKeyboardSettings::getInstance().isAnimationEnabled()) {
+        return createEnabledAnimator();
+    } else {
+        return createDisabledAnimator();
+    }
 }

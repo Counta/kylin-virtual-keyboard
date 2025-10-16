@@ -24,10 +24,18 @@
 #include <QObject>
 #include <QPushButton>
 
-#include "localsettings/viewlocalsettings.h"
+#include "localsettings/localsettings.h"
 #include "virtualkeyboard/virtualkeyboardmanager.h"
 #include "virtualkeyboardentry/fcitxvirtualkeyboardservice.h"
 #include "virtualkeyboardentry/floatbutton.h"
+
+/**
+ * Used to manage the entrance section of the Kylin Virtual Keyboard float
+ * button.
+ *
+ * 1. click to show/hide kylin virtual keyboard.
+ * 2. show float button.
+ */
 
 class FloatButtonManager : public QObject {
     Q_OBJECT
@@ -35,10 +43,11 @@ class FloatButtonManager : public QObject {
 public:
     FloatButtonManager(
         const VirtualKeyboardManager &virtualKeyboardManager,
-        const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService);
+        const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService,
+        LocalSettings &floatButtonSettings);
     ~FloatButtonManager() override = default;
 
-    void loadFloatButtonAvailability();
+    void updateFloatButtonEnabled(bool enabled);
 
     void enableFloatButton();
     void disableFloatButton();
@@ -65,18 +74,15 @@ private:
     void showFloatButton();
     void hideFloatButton();
 
-    void updateFloatButtonEnabled(bool enabled);
     void setFloatButtonEnabled(bool enabled);
 
-    void saveFloatButtonAvailablity();
-
 private:
-    bool floatButtonEnabled_ = true;
-
-    ViewLocalSettings floatButtonSettings_{"kylinsoft", "kylin float button"};
+    bool floatButtonEnabled_ = false;
 
     const VirtualKeyboardManager &virtualKeyboardManager_;
     const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService_;
+
+    LocalSettings &floatButtonSettings_;
 
     std::unique_ptr<FloatButton> floatButton_ = nullptr;
 

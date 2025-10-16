@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -21,8 +21,11 @@
 #include <QDBusMetaType>
 #include <QDBusPendingReply>
 
+#include "log.h"
+
 VirtualKeyboardModel::VirtualKeyboardModel(QObject *parent) : QObject(parent) {
     initFcitx5Controller();
+    initUkuiMenuServiceProxy();
     initDBusServiceWatcher();
 }
 
@@ -30,56 +33,6 @@ void VirtualKeyboardModel::updateCandidateArea(
     const QVariant &candidateTextList, bool /*hasPrev*/, bool /*hasNext*/,
     int /*pageIndex*/, int globalCursorIndex) {
     emit updateCandidateArea(candidateTextList, globalCursorIndex);
-}
-
-class FcitxQtIMInfo {
-public:
-    friend QDBusArgument &operator<<(QDBusArgument &argument,
-                                     const FcitxQtIMInfo &arg);
-    friend const QDBusArgument &operator>>(const QDBusArgument &argument,
-                                           FcitxQtIMInfo &arg);
-    static void registerDBusMetaType();
-    void setUniqueName(const QString &uniqueName) { uniqueName_ = uniqueName; }
-    void setLocalName(const QString &localName) { localName_ = localName; }
-    void setLabel(const QString &label) { label_ = label; }
-    const QString &getUniqueName() const { return uniqueName_; }
-    const QString &getLocalName() const { return localName_; }
-    const QString &getLabel() const { return label_; }
-
-private:
-    QString uniqueName_;
-    QString localName_;
-    QString label_;
-};
-
-QDBusArgument &operator<<(QDBusArgument &argument, const FcitxQtIMInfo &arg) {
-    argument.beginStructure();
-    argument << arg.uniqueName_;
-    argument << arg.localName_;
-    argument << arg.label_;
-    argument.endStructure();
-    return argument;
-}
-
-const QDBusArgument &operator>>(const QDBusArgument &argument,
-                                FcitxQtIMInfo &arg) {
-    QString uniqueName;
-    QString localName;
-    QString label;
-    argument.beginStructure();
-    argument >> uniqueName >> localName >> label;
-    argument.endStructure();
-    arg.setUniqueName(uniqueName);
-    arg.setLocalName(localName);
-    arg.setLabel(label);
-    return argument;
-}
-
-Q_DECLARE_METATYPE(FcitxQtIMInfo)
-
-void FcitxQtIMInfo::registerDBusMetaType() {
-    qDBusRegisterMetaType<FcitxQtIMInfo>();
-    qDBusRegisterMetaType<QList<FcitxQtIMInfo>>();
 }
 
 void VirtualKeyboardModel::selectCandidate(int index) {
@@ -90,17 +43,29 @@ void VirtualKeyboardModel::setCurrentIM(const QString &imName) {
     fcitx5Controller_->SetCurrentIM(imName);
 }
 
-void VirtualKeyboardModel::processKeyEvent(const QString & /*keyval*/,
-                                           int keycode, int state,
+void VirtualKeyboardModel::processKeyEvent(int keysym, int keycode, int state,
                                            bool isRelease, int time) {
-    virtualKeyboardBackendInterface_->asyncCall(
-        "ProcessKeyEvent", (uint)keycode, (uint)keycode, (uint)state, isRelease,
-        (uint)time);
+    // TODO：未来支持全局快捷键之后需要把这里的逻辑全部去掉  hantengc
+    if (keycode == 133 && isRelease && state == 64) {
+        KVKBD_INFO("will change ukui menu visiblity.");
+        changeUkuiMenuVisiblity();
+        return;
+    }
+
+    virtualKeyboardBackendInterface_->asyncCall("ProcessKeyEvent", (uint)keysym,
+                                                (uint)keycode, (uint)state,
+                                                isRelease, (uint)time);
 }
 
 void VirtualKeyboardModel::initFcitx5Controller() {
+    fcitx::registerFcitxQtDBusTypes();
+
     fcitx5Controller_.reset(new fcitx::FcitxQtControllerProxy(
         "org.fcitx.Fcitx5", "/controller", QDBusConnection::sessionBus()));
+}
+
+void VirtualKeyboardModel::initUkuiMenuServiceProxy() {
+    ukuiMenuServiceProxy_.reset(new UkuiMenuServiceProxy(this));
 }
 
 void VirtualKeyboardModel::initDBusServiceWatcher() {
@@ -129,9 +94,8 @@ void VirtualKeyboardModel::backendServiceRegistered(
     }
     initVirtualKeyboardBackendInterface();
 
-    syncUniqueName();
-
     syncCurrentIMList();
+    syncUniqueName();
 }
 
 void VirtualKeyboardModel::backendServiceUnregistered(
@@ -179,19 +143,47 @@ void VirtualKeyboardModel::setCurrentIMList(
     emit currentIMListChanged();
 }
 
-void VirtualKeyboardModel::syncCurrentIMList() {
-    FcitxQtIMInfo::registerDBusMetaType();
-    QDBusPendingReply<QList<FcitxQtIMInfo>> reply =
-        virtualKeyboardBackendInterface_->asyncCall("CurrentIMList");
-    reply.waitForFinished();
+int VirtualKeyboardModel::getPreeditCaret() const { return preeditCaret_; }
 
-    auto items = reply.value();
+void VirtualKeyboardModel::setPreeditCaret(int preeditCaret) {
+    preeditCaret_ = preeditCaret;
+
+    emit preeditCaretChanged();
+}
+
+QString VirtualKeyboardModel::getPreeditText() const { return preeditText_; }
+
+void VirtualKeyboardModel::setPreeditText(const QString &preeditText) {
+    preeditText_ = preeditText;
+
+    emit preeditTextChanged();
+}
+
+void VirtualKeyboardModel::syncCurrentIMList() {
+    auto reply = fcitx5Controller_->FullInputMethodGroupInfo("");
+    reply.waitForFinished();
+    if (!reply.isValid()) {
+        KVKBD_WARN("reply error:{}", reply.error().message().toStdString());
+        return;
+    }
 
     QStringList stringList;
-    for (const auto &imInfo : items) {
-        stringList.append(imInfo.getUniqueName() + "|" + imInfo.getLocalName() +
-                          "|" + imInfo.getLabel());
+    auto inputMethodEntryList = reply.argumentAt<4>();
+    for (const auto &inputMethodEntry : inputMethodEntryList) {
+        stringList.append(
+            inputMethodEntry.uniqueName() + "|" + inputMethodEntry.name() +
+            "|" + inputMethodEntry.label() + "|" + inputMethodEntry.icon());
     }
 
     setCurrentIMList(QVariant(stringList));
+}
+
+void VirtualKeyboardModel::changeUkuiMenuVisiblity() {
+    if (ukuiMenuServiceProxy_ == nullptr) {
+        KVKBD_INFO("ukui menu service proxy is nullptr,will return and not to "
+                   "show ukui menu.");
+        return;
+    }
+
+    ukuiMenuServiceProxy_->toggle();
 }

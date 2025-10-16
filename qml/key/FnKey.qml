@@ -23,9 +23,8 @@ SwitchKey {
     label: "Fn"
 
     switchKeyState: fn.state
-    keyMouseArea.onReleased: {
-        if (fn.state == "NORMAL")
-        {
+    multiPointTouchArea.onReleased: {
+        if(fn.state == "NORMAL") {
             fn.state = "OPEN"
         } else {
         fn.state = "NORMAL"

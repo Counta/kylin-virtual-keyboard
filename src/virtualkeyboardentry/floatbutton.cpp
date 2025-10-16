@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -130,6 +130,7 @@ void FloatButton::paintEvent(QPaintEvent *event) {
 }
 
 void FloatButton::initStyle() {
+    setWindowTitle("kylin-virtual-keyboard-float-button");
     setAttribute(Qt::WA_TranslucentBackground);
     setStyleSheet("QPushButton{border-image: "
                   "url(:/floatbutton/img/floatbuttondefault.svg);}"
@@ -137,6 +138,8 @@ void FloatButton::initStyle() {
                   "url(:/floatbutton/img/floatbuttonhovered.svg);}"
                   "QPushButton:pressed{border-image: "
                   "url(:/floatbutton/img/floatbuttonpressed.svg);}");
+    setAttribute(Qt::WA_AlwaysShowToolTips, true);
+    setToolTip(tr("Click to show virtual keyboard"));
 }
 
 void FloatButton::startClickTimer() {

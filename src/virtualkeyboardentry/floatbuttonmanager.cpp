@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -28,28 +28,17 @@
 #include "geometrymanager/geometrymanager.h"
 #include "virtualkeyboardentry/floatbuttonstrategy.h"
 
-// static
-const QString floatButtonGroup = "floatButton";
-// static
-const QString floatButtonEnabledKey = "floatButtonEnabled";
-
 FloatButtonManager::FloatButtonManager(
     const VirtualKeyboardManager &virtualKeyboardManager,
-    const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService)
+    const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService,
+    LocalSettings &floatButtonSettings)
     : virtualKeyboardManager_(virtualKeyboardManager),
-      fcitxVirtualKeyboardService_(fcitxVirtualKeyboardService) {
+      fcitxVirtualKeyboardService_(fcitxVirtualKeyboardService),
+      floatButtonSettings_(floatButtonSettings) {
     initGeometryManager();
 
     initInternalSignalConnections();
     initScreenSignalConnections();
-}
-
-void FloatButtonManager::loadFloatButtonAvailability() {
-    const bool floatButtonEnabled =
-        floatButtonSettings_
-            .getValue(floatButtonGroup, floatButtonEnabledKey, true)
-            .value<bool>();
-    updateFloatButtonEnabled(floatButtonEnabled);
 }
 
 void FloatButtonManager::enableFloatButton() { setFloatButtonEnabled(true); }
@@ -76,6 +65,8 @@ void FloatButtonManager::initInternalSignalConnections() {
 }
 
 void FloatButtonManager::initFloatButton() {
+    fcitxVirtualKeyboardService_.hideVirtualKeyboard();
+
     createFloatButton();
 
     connectFloatButtonSignals();
@@ -96,7 +87,7 @@ void FloatButtonManager::destroyFloatButton() {
 }
 
 void FloatButtonManager::onScreenResolutionChanged() {
-    if (!floatButtonEnabled_ || !floatButton_->isVisible()) {
+    if (!floatButtonEnabled_) {
         return;
     }
 
@@ -166,11 +157,4 @@ void FloatButtonManager::setFloatButtonEnabled(bool enabled) {
     }
 
     updateFloatButtonEnabled(enabled);
-
-    saveFloatButtonAvailablity();
-}
-
-void FloatButtonManager::saveFloatButtonAvailablity() {
-    floatButtonSettings_.setValue(floatButtonGroup, floatButtonEnabledKey,
-                                  floatButtonEnabled_);
 }

@@ -19,16 +19,23 @@ import QtQuick 2.0
 import QtQuick.Controls 2.0
 
 Rectangle {
-    width: virtualKeyboard.width
+    property alias cursorPosition: preeditText.cursorPosition   
+    property alias text: preeditText.text
+    width: parent.width
     height: virtualKeyboard.preeditHeight
     color: virtualKeyboard.virtualKeyboardColor
     x: virtualKeyboard.preeditX
-    anchors.top: dragBar.visible ? dragBar.bottom : parent.top
 
-    Label {
+    TextInput {
+        id: preeditText
         font.pointSize: virtualKeyboard.preeditTextFontSize
         anchors.verticalCenter: parent.verticalCenter
-        text: virtualKeyboard.preeditText
         color: "black"
+        cursorVisible: text.length != 0
+
+        // 暂不支持通过点击改变光标位置
+        MouseArea {
+            anchors.fill: parent
+        }        
     }
 }

@@ -18,12 +18,20 @@
 #ifndef VIRTUALKEYBOARDTRAYICON_H
 #define VIRTUALKEYBOARDTRAYICON_H
 
+#include <memory>
+
 #include <QMenu>
 #include <QObject>
 #include <QSystemTrayIcon>
 
 #include "virtualkeyboard/virtualkeyboardmanager.h"
 #include "virtualkeyboardentry/fcitxvirtualkeyboardservice.h"
+
+/**
+ * Used to manage the entrance section of the Kylin Virtual Keyboard tray icon.
+ * 1. click to show/hide kylin virtual keyboard.
+ * 2. register tray icon.
+ */
 
 class VirtualKeyboardTrayIcon : public QObject {
     Q_OBJECT
@@ -37,17 +45,19 @@ public:
 
     void setContextMenu(QMenu *contextMenu);
     void hideContextMenu();
+    void initTrayIcon();
+    void destroyTrayIcon();
+    bool isInit() const;
+    void changeTrayIconVisibility(bool enable = false);
 
 private:
-    void initTrayIcon();
-
     void toggleVirtualKeyboard();
 
 private slots:
     void onTrayIconActivated(QSystemTrayIcon::ActivationReason reason);
 
 private:
-    QSystemTrayIcon *trayIcon_ = nullptr;
+    std::unique_ptr<QSystemTrayIcon> trayIcon_ = nullptr;
 
     VirtualKeyboardManager &virtualKeyboardManager_;
     const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService_;

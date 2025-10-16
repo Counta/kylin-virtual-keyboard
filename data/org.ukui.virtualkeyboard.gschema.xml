@@ -1,0 +1,46 @@
+<schemalist gettext-domain="kylin-virtual-keyboard">
+  <schema id="org.ukui.virtualkeyboard" path="/org/ukui/virtualkeyboard/">
+    <key name="float-button-enabled" type="b">
+      <default>false</default>
+      <summary>Controls the availability of float button</summary>
+      <description>Controls the availability of float button</description>
+    </key>
+    <key name="virtual-keyboard-scale-factor" type="i">
+      <range min="20" max="100"/>
+      <default>50</default>
+      <summary>Scale the virtual keyboard size</summary>
+      <description>Scale the virtual keyboard size. Its range is [20, 100]</description>
+    </key>
+    <key name="animation-enabled" type="b">
+      <default>true</default>
+      <summary>Controls the availability of virtualkeyboard animation</summary>
+      <description>Controls the availability of virtualkeyboard animation</description>
+    </key>
+    <key name="tray-icon-show-policy" type="s">
+      <default>'ShowWhenKeyboardIsConnected'</default>
+      <summary>Controls the availability and visibility of virtualkeyboard tray icon</summary>
+      <description>Controls the availability and visibility of virtualkeyboard tray icon</description>
+      <choices>
+        <choice value='NeverShow'/>
+        <choice value='AlwaysShow'/>
+        <choice value='ShowWhenKeyboardIsConnected'/>
+      </choices>
+    </key>
+    <key name="preload-view-enabled" type="b">
+      <default>false</default>
+      <summary>Controls the availability of preload virtualkeyboard view</summary>
+      <description>Controls the availability of preload virtualkeyboard view</description>
+    </key>
+    <key name="log-level" type="s">
+      <default>'info'</default>
+      <summary>Controls the log level</summary>
+      <description>Controls the log level</description>
+      <choices>
+        <choice value='debug'/>
+        <choice value='info'/>
+        <choice value='warn'/>
+        <choice value='error'/>
+      </choices>
+    </key>
+  </schema>
+</schemalist>

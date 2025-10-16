@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -57,9 +57,23 @@ ViewLocalSettings::ViewLocalSettings(const QString &organization,
 
                          saveSettingsAsync();
                      });
+    KVKBD_DEBUG("organization_:{},application_:{}", organization_.toStdString(),
+                application_.toStdString());
 }
 
 ViewLocalSettings::~ViewLocalSettings() = default;
+
+QVariant ViewLocalSettings::getValue(const QString &group, const QString &key) {
+    QSettings settings(organization_, application_);
+
+    settings.beginGroup(group);
+
+    auto value = settings.value(key);
+
+    settings.endGroup();
+
+    return value;
+}
 
 QVariant
 ViewLocalSettings::getValue(const QString &group, const QString &key,
@@ -87,8 +101,22 @@ void ViewLocalSettings::setValue(const QString &group, const QString &key,
 
 void ViewLocalSettings::saveSettingsAsync() {
     auto oneshotGroupSettingMap(std::move(groupSettingMap_));
+    auto organization = organization_;
+    auto application = application_;
     futureWatcher_.setFuture(
-        QtConcurrent::run([this, oneshotGroupSettingMap]() {
-            saveSettings(organization_, application_, oneshotGroupSettingMap);
+        QtConcurrent::run([oneshotGroupSettingMap, organization, application]() {
+            saveSettings(organization, application, oneshotGroupSettingMap);
         }));
+}
+
+void ViewLocalSettings::remove(const QString &key) {
+    QSettings settings(organization_, application_);
+
+    settings.remove(key);
+}
+
+bool ViewLocalSettings::contains(const QString &key) const {
+    QSettings settings(organization_, application_);
+
+    return settings.contains(key);
 }

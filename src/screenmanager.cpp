@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -17,8 +17,6 @@
 
 #include "screenmanager.h"
 
-#include <QGuiApplication>
-#include <QScreen>
 
 // static
 QRect ScreenManager::getPrimaryScreenGeometry() {

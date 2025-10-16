@@ -21,19 +21,40 @@ import "../js/utils.js" as Utils
 SwitchKey {
     signal temporarySwitchKeyReleased(string temporarySwitchKeyState)
     signal temporarySwitchKeyClicked()
+    signal temporarySwitchKeyLongPressed(string temporarySwitchKeyState)
 
-    keyMouseArea.onReleased: {
-        if (switchKeyState == "NORMAL")
-        {
+    multiPointTouchArea.onReleased: {
+        longPressTimer_.stop()
+        if(switchKeyState == "NORMAL") {
             switchKeyState = "OPEN"
         } else {
-        switchKeyState = "NORMAL"
-        var modifierKeyState = Utils.getModifierKeyStates()
-        virtualKeyboard.processKeyEvent(label, Utils.getKeyCode(label), modifierKeyState - Utils.getKeySym(label), false, Date())
-        virtualKeyboard.processKeyEvent(label, Utils.getKeyCode(label), modifierKeyState, true, Date())
-        temporarySwitchKeyClicked()
+            switchKeyState = "NORMAL"
+            var keysym = Utils.getKeysymByKeycode(keycode);
+            var modifierKeyState = Utils.getModifierKeyStates()
+            virtualKeyboard.processKeyEvent(keysym, keycode, modifierKeyState, true, Date())
+            temporarySwitchKeyClicked()
+        }
+        temporarySwitchKeyReleased(switchKeyState)
     }
-    temporarySwitchKeyReleased(switchKeyState)
-}
 
+    multiPointTouchArea.onPressed: {
+        longPressTimer_.start()
+
+        var keysym = Utils.getKeysymByKeycode(keycode);
+        var modifierKeyState = Utils.getModifierKeyStates()
+        virtualKeyboard.processKeyEvent(keysym, keycode, modifierKeyState - Utils.getKeySym(label), false, Date())
+
+    }
+
+    Timer {
+        id: longPressTimer_
+        interval: 600
+        onTriggered: {
+            if (switchKeyState == "NORMAL") {
+                temporarySwitchKeyLongPressed("LONG_PRESSED")
+            } else if (switchKeyState == "OPEN") {
+                temporarySwitchKeyLongPressed("OPEN_LONG_PRESSED")
+            }
+        }
+    }
 }

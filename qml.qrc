@@ -7,8 +7,8 @@
         <file>qml/CandidateList.qml</file>
         <file>qml/KeyboardLayoutArea.qml</file>
         <file>qml/ClassicKeyboardLayout.qml</file>
-        <file>qml/ToolArea.qml</file>
         <file>qml/HideButton.qml</file>
+        <file>qml/Separator.qml</file>
         <file>qml/key/ActionKey.qml</file>
         <file>qml/key/AltKey.qml</file>
         <file>qml/key/BaseKey.qml</file>
@@ -41,5 +41,9 @@
         <file>img/right.svg</file>
         <file>img/up.svg</file>
         <file>img/down.svg</file>
+        <file>img/extend.svg</file>
+        <file>qml/js/keycode.js</file>
+        <file>img/super_logo.svg</file>
+        <file>img/super_logo_clicked.svg</file>
     </qresource>
 </RCC>

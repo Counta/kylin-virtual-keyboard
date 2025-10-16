@@ -1,2 +1,2 @@
-version=4
-https://gitee.com/openkylin/kylin-virtual-keyboard/releases/ .*/kylin-virtual-keyboard-(\d\S+)\.tar\.gz
+# You must remove unused comment lines for the released package.
+version=3

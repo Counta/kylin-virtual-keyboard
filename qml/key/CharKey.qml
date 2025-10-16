@@ -25,76 +25,142 @@ BaseKey {
         property color pressedColor: virtualKeyboard.charKeyPressedColor
             property color hoverColor: virtualKeyboard.charKeyHoverColor
 
-                MouseArea {
-                    id: keyMouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
+    function sendKeyEvent(isRelease) {
+        var keysym = Utils.getKeysymByKeyLabel(keyLabel.text)
+        var modifierKeyState = Utils.getModifierKeyStates()
+        virtualKeyboard.processKeyEvent(keysym, keycode, modifierKeyState, isRelease, Date())
+    }
 
-                    onReleased: {
-                        keyBackground.state = "NORMAL"
-                        timer.stop()
-                        var modifierKeyState = Utils.getModifierKeyStates()
-                        var keycode = Utils.getKeyCode(keyLabel.text)
-                        virtualKeyboard.processKeyEvent(keyLabel.text, keycode, modifierKeyState, false, Date())
-                        charKeyClicked()
-                    }
+    function sendKeyPressEvent() {
+        sendKeyEvent(false)
+    }
 
-                    onPressed: {
-                        keyBackground.state = "PRESSED"
-                        timer.start()
-                    }
+    function sendKeyReleaseEvent() {
+        sendKeyEvent(true);
+    }
 
-                    onEntered: {
-                        keyBackground.state = "HOVER"
-                    }
+    MouseArea {
+        id: keyMouseArea
+        anchors.fill: parent
+        hoverEnabled: !virtualKeyboard.isShiftKeyLongPressed
 
-                    onExited: {
-                        keyBackground.state = "NORMAL"
-                    }
+        onEntered: {
+            keyBackground.state = "HOVER"
+        }
 
-                }
+        onExited: {
+            keyBackground.state = "NORMAL"
+        }
+    }
 
-                keyBackground.state: "NORMAL"
-                keyBackground.states: [
-                    State {
-                        name: "NORMAL"
-                        PropertyChanges {
-                            target: keyBackground
-                            color: normalColor
-                        }
-                        PropertyChanges {
-                            target: dropShadow
-                            verticalOffset: virtualKeyboard.dropShadowVerticalOffset
-                        }
-                    },
-                    State {
-                        name: "PRESSED"
-                        PropertyChanges {
-                            target: keyBackground
-                            color: pressedColor
-                        }
-                        PropertyChanges {
-                            target: dropShadow
-                            verticalOffset: -virtualKeyboard.dropShadowVerticalOffset
-                        }
-                    },
-                    State {
-                        name: "HOVER"
-                        PropertyChanges {
-                            target: keyBackground
-                            color: hoverColor
-                        }
-                    }
-                ]
+    MultiPointTouchArea {
+        anchors.fill: parent
+        maximumTouchPoints: 1
+        onReleased: {
+            console.debug('MultiPointTouchArea,onReleased')
+            keyBackground.state = "NORMAL"
 
+            resetGlobalTimersIfNecessary()
 
-                Timer {
-                    id:timer
-                    interval: virtualKeyboard.longPressInterval
-                    repeat: true
-                    onTriggered: {
-                        var modifierKeyState = Utils.getModifierKeyStates()
-                        virtualKeyboard.processKeyEvent(keyLabel.text, Utils.getKeyCode(keyLabel.text), modifierKeyState, false, Date())
-                    }
-                }
+            sendKeyReleaseEvent()
+            charKeyClicked()
+        }
+
+        onPressed: {
+            console.debug('MultiPointTouchArea,onPressed')
+            keyBackground.state = "PRESSED"
+
+            startGlobalLongPressTimer()
+
+            sendKeyPressEvent()
+        }
+    }
+
+    keyBackground.state: "NORMAL"
+    keyBackground.states: [
+        State {
+            name: "NORMAL"
+            PropertyChanges {
+                target: keyBackground
+                color: normalColor
             }
+            PropertyChanges {
+                target: dropShadow
+                verticalOffset: virtualKeyboard.dropShadowVerticalOffset
+            }
+        },
+        State {
+            name: "PRESSED"
+            PropertyChanges {
+                target: keyBackground
+                color: pressedColor
+            }
+            PropertyChanges {
+                target: dropShadow
+                verticalOffset: -virtualKeyboard.dropShadowVerticalOffset
+            }
+        },
+        State {
+            name: "HOVER"
+            PropertyChanges {
+                target: keyBackground
+                color: hoverColor
+            }
+        }
+    ]
+
+    function resetGlobalLongPressTimer() {
+        if (globalLongPressTimer) {
+            globalLongPressTimer.stop()
+            globalLongPressTimer = null
+        }
+    }
+
+    function resetGlobalKeyRepeaterTimer() {
+        if (globalKeyRepeaterTimer) {
+            globalKeyRepeaterTimer.stop()
+            globalKeyRepeaterTimer = null
+        }
+    }
+
+    function resetGlobalTimersIfNecessary() {
+        if (globalLongPressTimer === longPressTimer) {
+            resetGlobalLongPressTimer()
+        }
+
+        if (globalKeyRepeaterTimer === keyRepeaterTimer) {
+            resetGlobalKeyRepeaterTimer()
+        }
+    }
+
+    function startGlobalLongPressTimer() {
+        resetGlobalLongPressTimer()
+        resetGlobalKeyRepeaterTimer()
+
+        globalLongPressTimer = longPressTimer
+        globalLongPressTimer.start()
+    }
+
+    function startGlobalKeyRepeaterTimer() {
+        resetGlobalLongPressTimer()
+
+        globalKeyRepeaterTimer = keyRepeaterTimer
+        globalKeyRepeaterTimer.start()
+    }
+
+    Timer {
+        id: longPressTimer
+        interval: virtualKeyboard.longPressInterval
+        repeat: false
+        onTriggered: startGlobalKeyRepeaterTimer()
+    }
+
+    Timer {
+        id: keyRepeaterTimer
+        interval: 50
+        repeat: true
+        onTriggered: {
+            sendKeyPressEvent()
+        }
+    }
+}

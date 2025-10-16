@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -16,9 +16,7 @@
  */
 
 #include "floatgeometrymanager.h"
-
 #include <QMap>
-
 #include "localsettings/localsettings.h"
 #include "screenmanager.h"
 
@@ -31,76 +29,93 @@ const QString FloatGeometryManager::leftMarginRatioKey = "leftMarginRatio";
 // static
 const QString FloatGeometryManager::topMarginRatioKey = "topMarginRatio";
 
+const QString FloatGeometryManager::lastPositionMapKey = "lastPositionMap";
+
+const QString FloatGeometryManager::lastPositionXKey = "lastPositionX";
+
+const QString FloatGeometryManager::lastPositionYKey = "lastPositionY";
+
+const int FloatGeometryManager::defaultCoordinate = -99999999;
+
 FloatGeometryManager::FloatGeometryManager(std::unique_ptr<Strategy> strategy,
                                            LocalSettings &viewSettings)
-    : GeometryManager(), strategy_(std::move(strategy)),
+    : FloatGeometryManager(std::move(strategy), viewSettings, Scaler()) {}
+
+FloatGeometryManager::FloatGeometryManager(std::unique_ptr<Strategy> strategy,
+                                           LocalSettings &viewSettings,
+                                           Scaler &&scaler)
+    : GeometryManager(std::move(scaler)), strategy_(std::move(strategy)),
       viewSettings_(viewSettings) {
+    loadLastPostionMap();
     loadMarginRatioMap();
+
+    ScreenManager::screenRemoved([this]() {
+        KVKBD_WARN("--- [screen removed] ---");
+        const auto *screenAt = QGuiApplication::screenAt(currentPosition_);
+        if (!screenAt) {
+            KVKBD_WARN("screen removed, will reset view to primary screen!");
+            resetParameters();
+        }
+    });
 }
 
-FloatGeometryManager::~FloatGeometryManager() { saveMarginRatioMap(); }
+FloatGeometryManager::~FloatGeometryManager() {
+}
 
 void FloatGeometryManager::moveBy(int offsetX, int offsetY) {
     const QPoint offset(offsetX, offsetY);
-
-    moveView(QPoint(calculateCurrentPosition() + offset));
+    const auto currentPosition = calculateCurrentPosition();
+    updateCurrentPostion(currentPosition);
+    moveView(QPoint(currentPosition + offset));
 }
 
 void FloatGeometryManager::endDrag() {
     const QPoint currentPosition = calculateCurrentPosition();
-    const QPoint normalizedPosition =
-        calculateNormalizedPosition(currentPosition);
-    if (normalizedPosition != currentPosition) {
-        moveView(normalizedPosition);
+    const auto viewRect = QRect(currentPosition, calculateViewSize());
+    const auto adjustedPosition = adjustToScreenEdges(viewRect).topLeft();
+    if (adjustedPosition != currentPosition) {
+        updateCurrentPostion(adjustedPosition);
+        moveView(adjustedPosition);
     }
+    saveMarginRatioMap();
+    saveLastPostionMap();
+    updateGeometry();
 }
 
 int FloatGeometryManager::calculateViewWidth() const {
-    return strategy_->getViewWidth();
+    return strategy_->getViewWidth(getScreenGeometry());
 }
 
 int FloatGeometryManager::calculateViewHeight() const {
-    return strategy_->getViewHeight();
+    return strategy_->getViewHeight(getScreenGeometry());
 }
 
-int FloatGeometryManager::calculateNormalizedX(int positionX) const {
-    const auto geometry = ScreenManager::getPrimaryScreenGeometry();
-
-    if (positionX < geometry.left()) {
-        return geometry.left();
-    }
-
-    const auto viewWidth = calculateViewWidth();
-    if (positionX + viewWidth > geometry.right()) {
-        return geometry.right() - viewWidth;
-    }
-
-    return positionX;
+QRect FloatGeometryManager::getScreenGeometry() const {
+    return calculateProbableScreenGeometry();
 }
 
-int FloatGeometryManager::calculateNormalizedY(int positionY) const {
-    const auto geometry = ScreenManager::getPrimaryScreenGeometry();
-
-    if (positionY < geometry.top()) {
-        return geometry.top();
+QRect FloatGeometryManager::calculateProbableScreenGeometry() const {
+    const auto *screenAt = QGuiApplication::screenAt(currentPosition_);
+    if (screenAt) {
+        KVKBD_DEBUG("using screenAt:{}", screenAt->name().toStdString());
+        return screenAt->geometry();
+    } else {
+        KVKBD_DEBUG("using primary screen");
+        return ScreenManager::getPrimaryScreenGeometry();
     }
-
-    const auto viewHeight = calculateViewHeight();
-    if (positionY + viewHeight > geometry.bottom()) {
-        return geometry.bottom() - viewHeight;
-    }
-
-    return positionY;
 }
 
 QPoint FloatGeometryManager::calculateNormalizedPosition(
     const QPoint &position) const {
-    return QPoint(calculateNormalizedX(position.x()),
-                  calculateNormalizedY(position.y()));
+    const auto viewRect = QRect(position, calculateViewSize());
+    const auto adjustedPosition = adjustToScreenEdges(viewRect).topLeft();
+    return adjustedPosition;
 }
 
 QPoint FloatGeometryManager::calculateCurrentPosition() const {
-    return calculatePositionFromRatio(leftMarginRatio_, topMarginRatio_);
+    const auto currentPosition =
+        calculatePositionFromRatio(leftMarginRatio_, topMarginRatio_);
+    return currentPosition;
 }
 
 QPoint
@@ -118,16 +133,18 @@ QPoint FloatGeometryManager::calculateNormalizedPositionFromRatio(
         calculatePositionFromRatio(leftMarginRatio, topMarginRatio));
 }
 
-QPoint FloatGeometryManager::calculateViewPosition() {
+QPoint FloatGeometryManager::calculateViewPosition() const {
     return calculateNormalizedPosition(calculateCurrentPosition());
 }
 
 QSize FloatGeometryManager::calculateMarginSize() const {
-    const QSize viewPortSize = ScreenManager::getPrimaryScreenSize();
+    const auto viewPortRect = calculateProbableScreenGeometry();
     const auto viewSize = calculateViewSize();
 
-    const int horizontalMargin = viewPortSize.width() - viewSize.width();
-    const int verticalMargin = viewPortSize.height() - viewSize.height();
+    const int horizontalMargin =
+        viewPortRect.left() + viewPortRect.width() - viewSize.width();
+    const int verticalMargin =
+        viewPortRect.top() + viewPortRect.height() - viewSize.height();
 
     return QSize(horizontalMargin, verticalMargin);
 }
@@ -138,6 +155,14 @@ QMap<QString, QVariant> FloatGeometryManager::getMarginRatioMap() const {
         {topMarginRatioKey, topMarginRatio_}};
 
     return marginRatioMap;
+}
+
+QMap<QString, QVariant> FloatGeometryManager::getLastPositionMap() const {
+    QMap<QString, QVariant> lastPositionMap = {
+        {lastPositionXKey, currentPosition_.x()},
+        {lastPositionYKey, currentPosition_.y()}};
+
+    return lastPositionMap;
 }
 
 float FloatGeometryManager::calculateLeftMarginRatio(float leftMargin) const {
@@ -151,6 +176,12 @@ float FloatGeometryManager::calculateTopMarginRatio(float topMargin) const {
 void FloatGeometryManager::updateMarginRatio(const QPoint &targetPosition) {
     leftMarginRatio_ = calculateLeftMarginRatio(targetPosition.x());
     topMarginRatio_ = calculateTopMarginRatio(targetPosition.y());
+    KVKBD_DEBUG("leftMarginRatio_:{}, topMarginRatio_:{}", leftMarginRatio_,
+                topMarginRatio_);
+}
+
+void FloatGeometryManager::updateCurrentPostion(const QPoint &position) {
+    currentPosition_ = position;
 }
 
 void FloatGeometryManager::saveMarginRatioMap() {
@@ -158,15 +189,20 @@ void FloatGeometryManager::saveMarginRatioMap() {
                            getMarginRatioMap());
 }
 
+void FloatGeometryManager::saveLastPostionMap() {
+    viewSettings_.setValue(floatGeometryGroup, lastPositionMapKey,
+                           getLastPositionMap());
+}
+
 QMap<QString, QVariant> FloatGeometryManager::getDefaultMarginRatioMap() const {
-    const QSize viewPortSize = ScreenManager::getPrimaryScreenSize();
+    const QRect viewPortGeo = ScreenManager::getPrimaryScreenGeometry();
     const auto viewSize = calculateViewSize();
 
     const int leftMargin =
-        viewPortSize.width() -
+        viewPortGeo.left() + viewPortGeo.width() -
         (viewSize.width() + strategy_->getDefaultRightMargin());
     const int topMargin =
-        viewPortSize.height() -
+        viewPortGeo.top() + viewPortGeo.height() -
         (viewSize.height() + strategy_->getDefaultBottomMargin());
 
     const float defaultLeftMarginRatio = calculateLeftMarginRatio(leftMargin);
@@ -179,6 +215,15 @@ QMap<QString, QVariant> FloatGeometryManager::getDefaultMarginRatioMap() const {
     return viewDefaultMarginRatioMap;
 }
 
+QMap<QString, QVariant>
+FloatGeometryManager::getDefaultLastPositionMap() const {
+    QMap<QString, QVariant> viewDefaultLastPositionMap = {
+        {lastPositionXKey, defaultCoordinate},
+        {lastPositionYKey, defaultCoordinate}};
+
+    return viewDefaultLastPositionMap;
+}
+
 void FloatGeometryManager::loadMarginRatioMap() {
     const auto marginRatioMap =
         viewSettings_
@@ -188,9 +233,45 @@ void FloatGeometryManager::loadMarginRatioMap() {
 
     const float leftMarginRatio = marginRatioMap[leftMarginRatioKey].toFloat();
     const float topMarginRatio = marginRatioMap[topMarginRatioKey].toFloat();
-
+    KVKBD_DEBUG("leftMarginRatio_:{}, topMarginRatio_:{}", leftMarginRatio_,
+                topMarginRatio_);
     updateMarginRatio(
         calculateNormalizedPositionFromRatio(leftMarginRatio, topMarginRatio));
+}
+
+void FloatGeometryManager::loadLastPostionMap() {
+    KVKBD_DEBUG("floatGeometryGroup:{}", floatGeometryGroup.toStdString());
+    const auto lastPositionMap =
+        viewSettings_
+            .getValue(floatGeometryGroup, lastPositionMapKey,
+                      getDefaultLastPositionMap())
+            .toMap();
+
+    const auto lastPostionX = lastPositionMap[lastPositionXKey].toInt();
+    const auto lastPostionY = lastPositionMap[lastPositionYKey].toInt();
+
+    updateCurrentPostion(QPoint(lastPostionX, lastPostionY));
+}
+
+void FloatGeometryManager::resetParameters() {
+    const auto lastPositionMap = getDefaultLastPositionMap();
+    const auto lastPostionX = lastPositionMap[lastPositionXKey].toInt();
+    const auto lastPostionY = lastPositionMap[lastPositionYKey].toInt();
+
+    auto defaultPosition = QPoint(lastPostionX, lastPostionY);
+    updateCurrentPostion(defaultPosition);
+    saveLastPostionMap();
+
+    const auto marginRatioMap = getDefaultMarginRatioMap();
+    const float leftMarginRatio = marginRatioMap[leftMarginRatioKey].toFloat();
+    const float topMarginRatio = marginRatioMap[topMarginRatioKey].toFloat();
+
+    leftMarginRatio_ = leftMarginRatio;
+    topMarginRatio_ = topMarginRatio;
+    saveMarginRatioMap();
+
+    KVKBD_WARN("leftMarginRatio_:{}, topMarginRatio_:{}", leftMarginRatio,
+               topMarginRatio);
 }
 
 void FloatGeometryManager::moveView(const QPoint &targetPoint) {
@@ -198,6 +279,49 @@ void FloatGeometryManager::moveView(const QPoint &targetPoint) {
 
     const QPoint currentPosition = calculateCurrentPosition();
     emit viewMoved(currentPosition.x(), currentPosition.y());
+}
 
-    saveMarginRatioMap();
+QRect FloatGeometryManager::adjustToScreenEdges(const QRect &windowRect) const {
+    QScreen *targetScreen = QGuiApplication::screenAt(windowRect.center());
+
+    if (!targetScreen) {
+        for (QScreen *screen : QGuiApplication::screens()) {
+            if (screen->geometry().intersects(windowRect)) {
+                targetScreen = screen;
+                break;
+            }
+        }
+    }
+
+    if (!targetScreen) {
+        QPoint windowCenter = windowRect.center();
+        qreal minDistance = std::numeric_limits<qreal>::max();
+        for (QScreen *screen : QGuiApplication::screens()) {
+            QRect screenGeo = screen->geometry();
+            QPoint screenCenter = screenGeo.center();
+            qreal distance = QLineF(windowCenter, screenCenter).length();
+            if (distance < minDistance) {
+                minDistance = distance;
+                targetScreen = screen;
+            }
+        }
+    }
+
+    if (!targetScreen) {
+        targetScreen = QGuiApplication::primaryScreen();
+    }
+
+    QRect screenGeo = targetScreen->geometry();
+    QRect adjusted = windowRect;
+
+    if (adjusted.left() < screenGeo.left())
+        adjusted.moveLeft(screenGeo.left());
+    if (adjusted.right() > screenGeo.right())
+        adjusted.moveRight(screenGeo.right());
+    if (adjusted.top() < screenGeo.top())
+        adjusted.moveTop(screenGeo.top());
+    if (adjusted.bottom() > screenGeo.bottom())
+        adjusted.moveBottom(screenGeo.bottom());
+
+    return adjusted;
 }

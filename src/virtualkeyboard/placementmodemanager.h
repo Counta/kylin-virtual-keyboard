@@ -29,27 +29,23 @@ public:
     explicit PlacementModeManager(LocalSettings &viewSettings);
     ~PlacementModeManager() override;
 
-    void updatePlacementMode();
-
-    enum PlacementMode { Expansion, Float };
-    Q_ENUM(PlacementMode)
+    bool isFloatMode() const { return isFloatMode_; }
 
 signals:
-    void expansionModeEntered();
-    void floatModeEntered();
+    void isFloatModeChanged();
 
 public:
     void flipPlacementMode();
 
 private:
-    void setPlacementMode(PlacementMode placementMode);
+    void setPlacementMode(bool isFloatMode);
     void enterExpansionMode();
     void enterFloatMode();
     void savePlacementMode();
     void loadPlacementMode();
 
 private:
-    PlacementMode placementMode_ = PlacementMode::Expansion;
+    bool isFloatMode_ = true;
 
     LocalSettings &viewSettings_;
 

@@ -2,14 +2,44 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN">
 <context>
+    <name>FloatButton</name>
+    <message>
+        <location filename="../src/virtualkeyboardentry/floatbutton.cpp" line="142"/>
+        <source>Click to show virtual keyboard</source>
+        <translation>显示虚拟键盘</translation>
+    </message>
+</context>
+<context>
+    <name>HideButton</name>
+    <message>
+        <location filename="../qml/HideButton.qml" line="38"/>
+        <source>close</source>
+        <translation>关闭</translation>
+    </message>
+</context>
+<context>
+    <name>PlacementModeButton</name>
+    <message>
+        <location filename="../qml/PlacementModeButton.qml" line="40"/>
+        <location filename="../qml/PlacementModeButton.qml" line="67"/>
+        <source>Floating Mode</source>
+        <translation>悬浮状态</translation>
+    </message>
+    <message>
+        <location filename="../qml/PlacementModeButton.qml" line="78"/>
+        <source>Docking Mode</source>
+        <translation>贴边状态</translation>
+    </message>
+</context>
+<context>
     <name>VirtualKeyboardEntryManager</name>
     <message>
-        <location filename="../src/virtualkeyboardentry/virtualkeyboardentrymanager.cpp" line="78"/>
+        <location filename="../src/virtualkeyboardentry/virtualkeyboardentrymanager.cpp" line="83"/>
         <source>Disable the float button</source>
         <translation>禁用键盘悬浮球</translation>
     </message>
     <message>
-        <location filename="../src/virtualkeyboardentry/virtualkeyboardentrymanager.cpp" line="85"/>
+        <location filename="../src/virtualkeyboardentry/virtualkeyboardentrymanager.cpp" line="93"/>
         <source>Enable the float button</source>
         <translation>启用键盘悬浮球</translation>
     </message>
@@ -17,7 +47,7 @@
 <context>
     <name>VirtualKeyboardTrayIcon</name>
     <message>
-        <location filename="../src/virtualkeyboardentry/virtualkeyboardtrayicon.cpp" line="25"/>
+        <location filename="../src/virtualkeyboardentry/virtualkeyboardtrayicon.cpp" line="41"/>
         <source>kylin-virtual-keyboard</source>
         <translation>麒麟虚拟键盘</translation>
     </message>

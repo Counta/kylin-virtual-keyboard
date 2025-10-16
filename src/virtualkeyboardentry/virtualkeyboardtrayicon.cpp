@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -23,25 +23,24 @@ VirtualKeyboardTrayIcon::VirtualKeyboardTrayIcon(
     VirtualKeyboardManager &virtualKeyboardManager,
     const FcitxVirtualKeyboardService &fcitxVirtualKeyboardService)
     : virtualKeyboardManager_(virtualKeyboardManager),
-      fcitxVirtualKeyboardService_(fcitxVirtualKeyboardService) {
-    initTrayIcon();
-}
+      fcitxVirtualKeyboardService_(fcitxVirtualKeyboardService) {}
 
 void VirtualKeyboardTrayIcon::setContextMenu(QMenu *contextMenu) {
+    if (trayIcon_ == nullptr) {
+        KVKBD_WARN("trayIcon_ is null!");
+        return;
+    }
+
     trayIcon_->setContextMenu(contextMenu);
 }
 
 void VirtualKeyboardTrayIcon::hideContextMenu() {
-    trayIcon_->contextMenu()->hide();
-}
+    if (trayIcon_ == nullptr) {
+        KVKBD_WARN("trayIcon_ is null!");
+        return;
+    }
 
-void VirtualKeyboardTrayIcon::initTrayIcon() {
-    trayIcon_ = new QSystemTrayIcon(this);
-    trayIcon_->setIcon(QIcon::fromTheme("ukui-virtual-keyboard-symbolic"));
-    trayIcon_->setToolTip(tr("kylin-virtual-keyboard"));
-    connect(trayIcon_, SIGNAL(activated(QSystemTrayIcon::ActivationReason)),
-            this, SLOT(onTrayIconActivated(QSystemTrayIcon::ActivationReason)));
-    trayIcon_->setVisible(true);
+    trayIcon_->contextMenu()->hide();
 }
 
 void VirtualKeyboardTrayIcon::toggleVirtualKeyboard() {
@@ -62,4 +61,32 @@ void VirtualKeyboardTrayIcon::onTrayIconActivated(
     default:
         break;
     }
+}
+
+void VirtualKeyboardTrayIcon::initTrayIcon() {
+    trayIcon_.reset(new QSystemTrayIcon(this));
+    trayIcon_->setIcon(QIcon::fromTheme("ukui-virtual-keyboard-symbolic"));
+    trayIcon_->setToolTip(tr("kylin-virtual-keyboard"));
+    connect(trayIcon_.get(),
+            SIGNAL(activated(QSystemTrayIcon::ActivationReason)), this,
+            SLOT(onTrayIconActivated(QSystemTrayIcon::ActivationReason)));
+    trayIcon_->setVisible(true);
+}
+
+void VirtualKeyboardTrayIcon::destroyTrayIcon() {
+    if (trayIcon_ == nullptr) {
+        return;
+    }
+
+    trayIcon_.reset();
+}
+
+bool VirtualKeyboardTrayIcon::isInit() const { return trayIcon_ != nullptr; }
+
+void VirtualKeyboardTrayIcon::changeTrayIconVisibility(bool enable) {
+    if (trayIcon_ == nullptr) {
+        return;
+    }
+
+    trayIcon_->setVisible(enable);
 }

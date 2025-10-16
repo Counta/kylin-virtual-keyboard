@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 KylinSoft Co., Ltd.
+ * Copyright (c) KylinSoft Co., Ltd. 2022.All rights reserved.
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -31,45 +31,35 @@ PlacementModeManager::PlacementModeManager(LocalSettings &viewSettings)
 
 PlacementModeManager::~PlacementModeManager() { savePlacementMode(); }
 
-void PlacementModeManager::updatePlacementMode() {
-    if (placementMode_ == PlacementMode::Expansion) {
-        enterExpansionMode();
-    } else {
-        enterFloatMode();
-    }
-}
-
 void PlacementModeManager::flipPlacementMode() {
-    if (placementMode_ == PlacementMode::Expansion) {
-        enterFloatMode();
-    } else {
+    if (isFloatMode_) {
         enterExpansionMode();
+    } else {
+        enterFloatMode();
     }
 }
 
-void PlacementModeManager::setPlacementMode(PlacementMode placementMode) {
-    placementMode_ = placementMode;
+void PlacementModeManager::setPlacementMode(bool isFloatMode) {
+    if (isFloatMode_ == isFloatMode) {
+        return;
+    }
+
+    isFloatMode_ = isFloatMode;
     savePlacementMode();
+
+    emit isFloatModeChanged();
 }
 
-void PlacementModeManager::enterExpansionMode() {
-    setPlacementMode(PlacementMode::Expansion);
-    emit expansionModeEntered();
-}
+void PlacementModeManager::enterExpansionMode() { setPlacementMode(false); }
 
-void PlacementModeManager::enterFloatMode() {
-    setPlacementMode(PlacementMode::Float);
-    emit floatModeEntered();
-}
+void PlacementModeManager::enterFloatMode() { setPlacementMode(true); }
 
 void PlacementModeManager::savePlacementMode() {
-    viewSettings_.setValue(placementModeGroup, placementModeKey,
-                           placementMode_);
+    viewSettings_.setValue(placementModeGroup, placementModeKey, isFloatMode_);
 }
 
 void PlacementModeManager::loadPlacementMode() {
-    placementMode_ = viewSettings_
-                         .getValue(placementModeGroup, placementModeKey,
-                                   PlacementModeManager::Expansion)
-                         .value<PlacementModeManager::PlacementMode>();
+    isFloatMode_ =
+        viewSettings_.getValue(placementModeGroup, placementModeKey, true)
+            .value<bool>();
 }

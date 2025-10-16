@@ -23,6 +23,7 @@
 
 #include <QObject>
 
+#include "animation/animationfactory.h"
 #include "appinputareamanager.h"
 #include "geometrymanager/expansiongeometrymanager.h"
 #include "geometrymanager/floatgeometrymanager.h"
@@ -65,36 +66,36 @@ signals:
 public slots:
     void processResolutionChangedEvent();
 
-    void raiseInputArea();
-    void fallInputArea();
-
     void hideVirtualKeyboard();
 
 private:
     void initAppInputAreaManager();
-    void initPlacementModeManager();
-    void initGeometryManager();
+    std::unique_ptr<PlacementModeManager> createPlacementModeManager();
+    static Scaler createExpansionModeScaler();
+    static Scaler createFloatModeScaler();
+    static std::unique_ptr<ExpansionGeometryManager>
+    createExpansionGeometryManager();
+    std::unique_ptr<FloatGeometryManager> createFloatGeometryManger();
+
     void initVirtualKeyboardModel();
 
     void initScreenSignalConnections();
-    void initPlacementModeManagerSignalConnections();
 
-    void initView();
-    void destoryView();
-
-    void connectSignals();
+    void initVirtualKeyboardView();
     void connectVirtualKeyboardModelSignals();
-    void connectGeometryManagerSignals();
-    void connectPlacementModeManagerSignals();
+    void connectVirtualKeyboardViewSignals();
+    void connectVirtualKeyboardSettingsSignals();
+
+    void raiseInputAreaIfNecessary();
+
+    std::unique_ptr<AnimationFactory> createAnimationFactory();
+    std::unique_ptr<Animator> createEnabledAnimator();
+    std::unique_ptr<Animator> createDisabledAnimator();
+    std::unique_ptr<Animator> createAnimator();
 
     std::unique_ptr<AppInputAreaManager> appInputAreaManager_ = nullptr;
-    std::unique_ptr<VirtualKeyboardView> view_ = nullptr;
     std::unique_ptr<VirtualKeyboardModel> model_ = nullptr;
-    std::unique_ptr<PlacementModeManager> placementModeManager_ = nullptr;
-    std::unique_ptr<FloatGeometryManager> floatGeometryManager_ = nullptr;
-    std::unique_ptr<ExpansionGeometryManager> expansionGeometryManager_ =
-        nullptr;
-    bool virtualkeyboardVisible_ = false;
+    std::unique_ptr<VirtualKeyboardView> view_ = nullptr;
 
     HideVirtualKeyboardCallback hideVirtualKeyboardCallback_;
 
