@@ -15,7 +15,6 @@
 * this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-import QtGraphicalEffects 1.0
 import QtQuick 2.0
 import QtQuick.Controls 2.0
 
@@ -32,7 +31,7 @@ ToolButton {
     width: virtualKeyboard.keyWidth
     height: virtualKeyboard.keyHeight
 
-    DropShadow {
+    ShadowWrapper {
         id: dropShadow_
 
         anchors.fill: parent
@@ -41,7 +40,7 @@ ToolButton {
         color: virtualKeyboard.charKeyDropShadowColor
         source: keyBackground
         samples: 100
-        z: -1 /*阴影保持在最下层*/
+        z: -1 //阴影保持在最下层
     }
 
     Label {
