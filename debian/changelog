@@ -1,3 +1,12 @@
+kylin-virtual-keyboard (4.20.1.0-ok1.3) unstable; urgency=medium
+
+  * bug：无
+  * 需求号：无
+  * 其他改动说明：适配Qt6、Kf6
+  * 其他改动影响域：无
+
+ -- niushijia <niushijia@kylinos.cn>  Fri, 17 Oct 2025 10:08:25 +0800
+
 kylin-virtual-keyboard (4.20.1.0-ok1.2) nile; urgency=medium
 
   * bug：无
