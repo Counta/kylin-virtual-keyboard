@@ -1,3 +1,12 @@
+kylin-virtual-keyboard (4.20.1.0-ok1.4) unstable; urgency=medium
+
+  * bug：无
+  * 需求号：无
+  * 其他改动说明：修复打包报错，移除对fcitx5qt库的依赖
+  * 其他改动影响域：无
+
+ -- niushijia <niushijia@kylinos.cn>  Tue, 21 Oct 2025 14:01:46 +0800
+
 kylin-virtual-keyboard (4.20.1.0-ok1.3) unstable; urgency=medium
 
   * bug：无

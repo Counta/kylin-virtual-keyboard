@@ -5,7 +5,6 @@ Maintainer: hanteng <hanteng@kylinos.cn>
 Build-Depends:
        debhelper-compat (=12),
        cmake,
-       libfcitx5-qt6-dev | libfcitx5-qt-dev (>=5.0.14-1ok5),
        libfcitx5core-dev,
        libgsettings-qt6-dev | libgsettings-qt-dev,
        libkf6windowsystem-dev | libkf5windowsystem-dev,
