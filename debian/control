@@ -1,35 +1,37 @@
 Source: kylin-virtual-keyboard
 Section: x11
 Priority: optional
-Maintainer: hanteng <hanteng@kylinos.cn>
-Uploaders:
- zhangpan <zhangpan@kylinos.cn>,
-Build-Depends:
- debhelper-compat (=12),
- cmake,
- libfcitx5core-dev,
- libgsettings-qt6-dev,
- libkf6windowsystem-dev,
- libspdlog-dev,
- pkgconf,
- qml6-module-qtquick-controls,
- qt6-5compat-dev,
- qt6-base-dev,
- qt6-declarative-dev,
- qt6-tools-dev,
-Standards-Version: 4.1.4
-Homepage: https://gitee.com/openkylin/community/tree/master/sig/InputMethod
+Maintainer: Ubuntu Kylin Team <ubuntukylin-members@lists.launchpad.net>
+Uploaders: zhangpan <zhangpan@kylinos.cn>,
+           handsome_feng <jianfengli@ubuntukylin.com>
+Build-Depends: debhelper-compat (=12),
+               cmake,
+               libfcitx5core-dev,
+               libgsettings-qt6-dev,
+               libkf6windowsystem-dev,
+               libspdlog-dev,
+               pkgconf,
+               qml6-module-qtquick-controls,
+               qt6-5compat-dev,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-tools-dev,
+Standards-Version: 4.7.2
+Homepage: https://gitee.com/openkylin/kylin-virtual-keyboard
+Vcs-Browser: https://gitee.com/openkylin/kylin-virtual-keyboard
+Vcs-Git: https://gitee.com/openkylin/kylin-virtual-keyboard.git
 
 Package: kylin-virtual-keyboard
 Architecture: any
 Multi-Arch: foreign
-Depends:
- qml6-module-qt5compat-graphicaleffects,
- qml6-module-qtquick,
- qml6-module-qtquick-controls,
- ${misc:Depends},
- ${shlibs:Depends},
-Description: Kylin Virtual Keyboard.
- Virtual keyboard based on fcitx5 InputMethod Framework.
- If you want to use this project, please ensure
- that your system has fcitx5 installed.
+Depends: qml6-module-qt5compat-graphicaleffects,
+         qml6-module-qtquick,
+         qml6-module-qtquick-controls,
+         ${misc:Depends},
+         ${shlibs:Depends},
+Description: Virtual keyboard for UKUI desktop environment
+ Kylin Virtual Keyboard provides an on-screen keyboard for text input
+ in desktop and touch-enabled scenarios.
+ .
+ It is integrated with the fcitx5 input method framework and can be used
+ as a software keyboard component for UKUI desktop environment.

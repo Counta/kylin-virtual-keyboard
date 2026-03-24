@@ -1,20 +1,9 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: kylin-virtual-keyboard
+Upstream-Contact: hanteng <hanteng@kylinos.cn>
 Source: https://gitee.com/openkylin/kylin-virtual-keyboard
 
 Files: *
-Copyright: 2022, KylinSoft Co., Ltd.
-License: GPL-3.0
-
-Files: qml/*
-Copyright: 2022, KylinSoft Co., Ltd.
-License: GPL-3.0
-
-Files: src/*
-Copyright: 2022, KylinSoft Co., Ltd.
-License: GPL-3.0
-
-Files: debian/*
 Copyright: 2022, KylinSoft Co., Ltd.
 License: GPL-3.0
 

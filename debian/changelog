@@ -1,5 +1,5 @@
-kylin-virtual-keyboard (4.20.1.0-1) unstable; urgency=medium
+kylin-virtual-keyboard (4.20.1.0-0ubuntu1) resolute; urgency=medium
 
-  * Initial release. (Closes: #xxxxxx)
+  * Initial release.
 
- -- zhangpan <zhangpan@kylinos.cn>  Wed, 10 Dec 2025 10:52:30 +0800
+ -- handsome_feng <jianfengli@ubuntukylin.com>  Tue, 24 Mar 2026 23:49:06 +0800
