@@ -8,16 +8,15 @@ Build-Depends:
  debhelper-compat (=12),
  cmake,
  libfcitx5core-dev,
- libgsettings-qt6-dev | libgsettings-qt-dev,
- libkf6windowsystem-dev | libkf5windowsystem-dev,
+ libgsettings-qt6-dev,
+ libkf6windowsystem-dev,
  libspdlog-dev,
  pkgconf,
- qml6-module-qtquick-controls | qml-module-qtquick-controls2,
- qt6-5compat-dev | qtbase5-dev,
- qt6-base-dev | qtbase5-dev,
- qt6-declarative-dev | qtdeclarative5-dev,
- qt6-declarative-dev | qtquickcontrols2-5-dev,
- qt6-tools-dev | qt5-qmake,
+ qml6-module-qtquick-controls,
+ qt6-5compat-dev,
+ qt6-base-dev,
+ qt6-declarative-dev,
+ qt6-tools-dev,
 Standards-Version: 4.1.4
 Homepage: https://gitee.com/openkylin/community/tree/master/sig/InputMethod
 
@@ -25,9 +24,9 @@ Package: kylin-virtual-keyboard
 Architecture: any
 Multi-Arch: foreign
 Depends:
- qml6-module-qt5compat-graphicaleffects | qml-module-qtgraphicaleffects,
- qml6-module-qtquick | qml-module-qtquick2,
- qml6-module-qtquick-controls | qml-module-qtquick-controls2,
+ qml6-module-qt5compat-graphicaleffects,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
  ${misc:Depends},
  ${shlibs:Depends},
 Description: Kylin Virtual Keyboard.
