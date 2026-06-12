@@ -7,17 +7,18 @@ At the end of 2022, Fcitx5 support for virtual keyboards was realized for the fi
 ## Build and compile
 1. Download the dependency package
 ```
-sudo apt install cmake libkf5windowsystem-dev qtdeclarative5-dev libfcitx5-qt-dev qtbase5-dev
-qml-module-qtquick-controls2 libgsettings-qt-dev pkg-config qtquickcontrols2-5-dev libfcitx5core-dev
-````
+sudo apt install cmake pkgconf qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-5compat-dev \
+libkf6windowsystem-dev libfcitx5core-dev libgsettings-qt6-dev libspdlog-dev \
+qml6-module-qtquick-controls qml6-module-qtquick qml6-module-qt5compat-graphicaleffects
+```
 2. Build the project
-``` 
+```
 mkdir build && cd build
 cmake .. -DCMAKE_INSTALL_PREFIX=/usr
-make 
+make
 sudo make install
-``` 
-The first install needs to be executed in order to update the scheme: sudo glib-compile-schemas /usr/share/glib-2.0/schemas/  
+```
+The first install needs to be executed in order to update the scheme: `sudo glib-compile-schemas /usr/share/glib-2.0/schemas/`
 
 ## How to use
 1. Click the tray icon to wake up the Kylin Virtual Keyboard
