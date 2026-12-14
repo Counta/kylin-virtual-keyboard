@@ -1,7 +1,6 @@
 #include <QApplication>
 #include <QDBusConnectionInterface>
 #include <QDBusServiceWatcher>
-#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QDir>
 #include <QProcess>
@@ -14,6 +13,7 @@
 #include <xcb/shape.h>
 #include <cmath>
 #include <memory>
+#include "wechatshift.h"
 
 using Layer = LayerShellQt::Window;
 constexpr auto service = "org.fcitx.Fcitx5.VirtualKeyboard";
@@ -68,36 +68,8 @@ class Dock {
     QSize lastSize;
     int reserved = 0;
     bool reset = false;
-
-    // A resize can cause an input client to request hide on shrink, then
-    // show on restore. Count only short pairs of both transitions. The
-    // keyboard already merges requests for 300 ms, and sync settles for 75.
-    static constexpr int feedbackMs = 950;
-    QElapsedTimer zoneAge, releasedAge;
-    int shortCycles = 0;
-    bool overlay = false;
-
-    void leaveDock(bool unmapped) {
-        if (unmapped && reserved > 0 && zoneAge.isValid() &&
-            zoneAge.elapsed() <= feedbackMs) {
-            releasedAge.start();
-        } else {
-            releasedAge.invalidate();
-            shortCycles = 0;
-        }
-        overlay = false;
-        clear();
-    }
-    void enterDock() {
-        if (releasedAge.isValid() && releasedAge.elapsed() <= feedbackMs)
-            ++shortCycles;
-        else
-            shortCycles = 0;
-        releasedAge.invalidate();
-        // Break the feedback path for this presentation only. Never ignore
-        // a real hide request or keep a zone after the keyboard disappears.
-        overlay = shortCycles >= 2;
-    }
+    WeChatShift shift;
+    bool shifted = false;
 
     xcb_atom_t atom(const QByteArray &name) {
         auto a = reply(xcb_intern_atom_reply(x,xcb_intern_atom(x,0,name.size(),name.data()),nullptr));
@@ -162,13 +134,8 @@ class Dock {
     void clear() {
         surface.reset();
         reserved = 0;
-        zoneAge.invalidate();
     }
     void scheduleReset() {
-        view = XCB_NONE;
-        releasedAge.invalidate();
-        shortCycles = 0;
-        overlay = false;
         clear();
         reset = true;
         settle.start(260); // let KWin publish the new unreserved desktop after rotation
@@ -194,7 +161,6 @@ class Dock {
         auto tree=reply(xcb_query_tree_reply(x,xcb_query_tree(x,root),nullptr));
         auto previous=view;
         view=XCB_NONE;
-        bool previousMapped=false;
         int top=0;
         if (tree) {
             auto ids=xcb_query_tree_children(tree.get());
@@ -204,22 +170,16 @@ class Dock {
                 auto a=reply(xcb_get_window_attributes_reply(x,xcb_get_window_attributes(x,id),nullptr));
                 if (a && !a->override_redirect) { hideSpacer(id,true); continue; }
                 if (!a || a->map_state!=XCB_MAP_STATE_VIEWABLE) continue;
-                if (id==previous) previousMapped=true;
                 auto r=reply(xcb_get_geometry_reply(x,xcb_get_geometry(x,id),nullptr));
                 if (!r || std::abs(r->x)>4 || std::abs(r->width-size.width())>4 ||
                     std::abs(r->y+r->height-size.height())>4 || r->height<80 || r->y<80) continue;
                 view=id; top=r->y;
             }
         }
-        if (!view) {
-            // Switching to floating mode keeps the view mapped.
-            if (previous) leaveDock(tree && !previousMapped);
-            return;
-        }
-        if (!previous) enterDock();
+        if (!view) { clear(); return; }
         if (previous!=view) spacerCheck.start(420); // Kylin maps its spacer after 200 ms
         hideMappedSpacers();
-        if (overlay) return;
+        if (shifted) { clear(); return; }
         auto p=cardinals(root,work,4);
         if (!p || p->format!=32 || p->value_len!=4) { clear(); return; }
         auto data=static_cast<uint32_t*>(xcb_get_property_value(p.get()));
@@ -244,7 +204,6 @@ class Dock {
             l->setLayer(Layer::LayerTop);
             l->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
         }
-        if (!reserved) zoneAge.start();
         reserved=zone;
         Layer::get(surface->windowHandle())->setExclusiveZone(zone);
         surface->show();
@@ -306,6 +265,10 @@ public:
             scheduleReset();
         };
         for (auto s:QGuiApplication::screens()) monitor(s);
+        shift.start(pid,[this](bool value){
+            shifted=value;
+            if (!reset) settle.start(75);
+        });
         QObject::connect(qApp,&QGuiApplication::screenAdded,&settle,monitor);
         QObject::connect(qApp,&QGuiApplication::screenRemoved,&settle,[this]{scheduleReset();});
     }

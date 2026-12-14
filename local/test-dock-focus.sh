@@ -9,7 +9,7 @@ if [[ ${1:-} == portrait ]]; then
 fi
 export XDG_CONFIG_HOME="$HOME/config" XDG_RUNTIME_DIR="$HOME/run"
 export XDG_CACHE_HOME="$HOME/cache" XDG_DATA_HOME="$HOME/data"
-export GSETTINGS_BACKEND=keyfile QT_IM_MODULE=compose
+export GSETTINGS_BACKEND=keyfile QT_IM_MODULE=compose QT_FORCE_STDERR_LOGGING=1
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY SESSION_MANAGER
 mkdir -m700 "$XDG_RUNTIME_DIR"
 mkdir -p "$XDG_CONFIG_HOME/kylinsoft"
@@ -17,6 +17,27 @@ printf '[placementMode]\nplacementMode=false\n' > "$XDG_CONFIG_HOME/kylinsoft/ky
 gsettings set org.ukui.virtualkeyboard virtual-keyboard-scale-factor 80
 gsettings set org.ukui.virtualkeyboard animation-enabled false
 gsettings set org.ukui.virtualkeyboard preload-view-enabled true
+
+# A native test client with the same app id as WeChat. No real account or IM.
+c++ -fPIC -x c++ - -o "$HOME/wechat" $(pkg-config --cflags --libs Qt6Widgets) <<'CPP'
+#include <QApplication>
+#include <QPlainTextEdit>
+int main(int argc, char **argv) {
+    QApplication app(argc, argv);
+    QPlainTextEdit editor;
+    editor.showMaximized();
+    return app.exec();
+}
+CPP
+cat > "$HOME/observe.js" <<'JS'
+workspace.windowAdded.connect(function(w) {
+    if (w.resourceClass !== "wechat") return;
+    function record() { print("EditorFrame", w.y, w.height, w.active); }
+    record();
+    w.frameGeometryChanged.connect(record);
+    w.activeChanged.connect(record);
+});
+JS
 
 # Do not auto-start real input services in the test bus.
 cat > "$HOME/bus.conf" <<BUS
@@ -67,35 +88,28 @@ for i in 1 2; do
     sleep .8
     [[ $(area) == "$TEST_HEIGHT" ]]
 done
-# Simulate a client that loses input focus on shrink and regains it on
-# restore. Wait for the actual work area changes, not the D-Bus replies.
-waitArea() {
-    for i in {1..60}; do
-        if [[ $(area) == "$1" ]]; then return 0; fi
-        sleep .04
-    done
-    return 1
-}
-for i in 1 2; do
-    callvk ShowVirtualKeyboard
-    waitArea "$height"
-    callvk HideVirtualKeyboard
-    waitArea "$TEST_HEIGHT"
-done
-callvk ShowVirtualKeyboard
-sleep 1
-[[ $(callvk IsVirtualKeyboardVisible) == 'b true' ]]
-[[ $(area) == "$TEST_HEIGHT" ]]
-callvk HideVirtualKeyboard
-sleep .6
-[[ $(callvk IsVirtualKeyboardVisible) == 'b false' ]]
-callvk ShowVirtualKeyboard
-waitArea "$height"
-callvk HideVirtualKeyboard
-waitArea "$TEST_HEIGHT"
 kill "$monitor"
 [[ -s "$HOME/focus" ]]
 if grep -Fvx "$target" "$HOME/focus"; then exit 1; fi
+id=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss \
+    "$HOME/observe.js" observe | cut -d' ' -f2)
+busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script run
+QT_QPA_PLATFORM=wayland "$HOME/wechat" &
+sleep 1
+line=$(wc -l < "$HOME/session.log")
+callvk ShowVirtualKeyboard
+sleep 1.2
+[[ $(callvk IsVirtualKeyboardVisible) == 'b true' && $(area) == "$TEST_HEIGHT" ]]
+callvk HideVirtualKeyboard
+sleep .8
+# Reject any intermediate resize or focus loss. Check bottom alignment and restore.
+tail -n "+$((line+1))" "$HOME/session.log" | awk -v h="$TEST_HEIGHT" -v top="$height" '
+    /js: EditorFrame/ {
+        if ($4 != h || $5 != "true") bad=1
+        if ($3+h == top) moved=1
+        if (moved && $3 == 0) restored=1
+    }
+    END {exit (bad || !restored)}'
 touch "$HOME/passed"
 SESSION
 chmod +x "$HOME/session"
@@ -106,4 +120,4 @@ timeout 45 dbus-run-session --config-file="$HOME/bus.conf" -- kwin_wayland \
     --no-global-shortcuts --no-lockscreen --exit-with-session "$HOME/session" \
     >"$HOME/session.log" 2>&1
 test -f "$HOME/passed"
-echo "PASS: Dock preserved focus, broke the resize loop and resumed reservation"
+echo "PASS: Dock preserved focus and restored the work area"

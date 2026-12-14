@@ -23,4 +23,6 @@
 
 构建后运行 ./local/test-dock-focus.sh。脚本使用独立 D-Bus、虚拟 KWin、XWayland、xmessage 和 xprop，检查连续两次展开和收起时焦点是否保持、工作区是否缩小并恢复。测试不连接桌面输入法。另在微信输入框复查触屏唤起和手动收起。
 
-如果 Dock 连续两次在预留工作区后 950 毫秒内收起、释放工作区后 950 毫秒内又展开，kylin-workarea 本次暂停预留，防止应用随尺寸变化反复请求弹收。此时键盘可能遮住输入框。收起再展开后恢复预留，切换到浮动模式、屏幕旋转会重置保护。识别仅依据窗口状态和时间，快速手动弹收也可能触发。运行 ./local/test-dock-focus.sh portrait 可在竖屏下复查。
+微信在本机最大化后，改变窗口高度会让 Wayland 文本输入停用，Fcitx 随即要求收起键盘。local/workarea/wechatshift.h 通过当前会话的 KWin 脚本，在单屏微信活动时保持窗口尺寸并上移到 Dock 上沿，跳过全局工作区缩小。顶部会暂时移出屏幕。收起、切到浮动或激活其他窗口时恢复位置。脚本按键盘进程和窗口类匹配，不读取标题或输入。其他应用仍使用原有避让。更新或回退辅助程序时先收起键盘，若回退到不加载脚本的版本，请用 busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s local-kylin-wechat-shift 卸载会话脚本。
+
+./local/test-dock-focus.sh 和 ./local/test-dock-focus.sh portrait 还会用名为 wechat 的独立 Wayland 编辑器检查窗口高度、焦点、底边位置和收起后恢复。
