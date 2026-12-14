@@ -104,6 +104,9 @@ function pair(code, plain, shifted) {
 }
 for (let i = 0; i < 10; ++i)
     pair(KEY_1 + i, "1234567890"[i], "!@#$%^&*()"[i])
+for (const row of [["qwertyuiop", KEY_Q], ["asdfghjkl", KEY_A], ["zxcvbnm", KEY_Z]])
+    for (let i = 0; i < row[0].length; ++i)
+        pair(row[1] + i, row[0][i], row[0][i].toUpperCase())
 pair(KEY_GRAVE, "`", "~")
 pair(KEY_MINUS, "-", "_")
 pair(KEY_EQUAL, "=", "+")

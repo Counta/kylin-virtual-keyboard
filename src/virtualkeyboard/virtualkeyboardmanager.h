@@ -28,12 +28,14 @@
 #include "geometrymanager/expansiongeometrymanager.h"
 #include "geometrymanager/floatgeometrymanager.h"
 #include "localsettings/viewlocalsettings.h"
+#include "doublepinyin.h"
 #include "placementmodemanager.h"
 #include "virtualkeyboardmodel.h"
 #include "virtualkeyboardview.h"
 
 class VirtualKeyboardManager : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QObject *correction READ correction CONSTANT)
 
 public:
     using HideVirtualKeyboardCallback = std::function<void()>;
@@ -45,6 +47,7 @@ public:
 
     void showVirtualKeyboard();
 
+    QObject *correction() { return &correction_; }
     Q_INVOKABLE void hide();
     Q_INVOKABLE void flipPlacementMode();
     Q_INVOKABLE void moveBy(int offsetX, int offsetY);
@@ -100,6 +103,7 @@ private:
     HideVirtualKeyboardCallback hideVirtualKeyboardCallback_;
 
     ViewLocalSettings viewSettings_{"kylinsoft", "kylin virtual keyboard"};
+    DoublePinyin correction_{viewSettings_};
 };
 
 #endif // VIRTUALKEYBOARDMANAGER_H

@@ -17,6 +17,7 @@
 
 import QtQuick 2.15
 import "js/utils.js" as Utils
+import "js/keycode.js" as Keycode
 import QtQuick.Window 2.15
 
 Rectangle {
@@ -151,6 +152,7 @@ Rectangle {
     property bool pendingEdit: false
     property bool correcting: false
     property bool hasChoices: false
+    property bool replaying: false
     readonly property string localPreedit: confirmed && hasChoices && uniqueName === "rime"
                                            ? rawCode : ""
 
@@ -167,6 +169,7 @@ Rectangle {
     }
 
     function clearLocalCode() {
+        replaying = false
         rawCode = ""
         rawCaret = 0
         confirmed = false
@@ -208,6 +211,9 @@ Rectangle {
 
     function observeChoices(available) {
         hasChoices = available
+        // Esc's empty reply may arrive after the corrected keys were queued.
+        if (replaying && !available) return
+        replaying = false
         if (available && pendingEdit && rawCode.length) {
             confirmed = true
             correcting = false
@@ -222,6 +228,33 @@ Rectangle {
             } else clearLocalCode()
         }
         pendingEdit = false
+    }
+
+    readonly property var suggestion: {
+        if (!manager.correction.enabled || !manager.correction.ready ||
+                uniqueName !== "rime" || !confirmed || pendingEdit || !hasChoices ||
+                rawCaret !== rawCode.length || Utils.getModifierKeyStates()) return null
+        // A converted segment or an unrelated preedit must never be replaced.
+        if (model.preeditText && (model.preeditText.replace(/ /g, "") !== rawCode ||
+                                  model.preeditCaret !== model.preeditText.length)) return null
+        const match = manager.correction.suggest(rawCode, keyboardLayoutArea.split)
+        return match.code ? match : null
+    }
+
+    function applySuggestion() {
+        if (!suggestion) return
+        const code = suggestion.code
+        if (!/^[a-z][a-z;]([a-z][a-z;]){1,3}$/.test(code)) return
+        // Cancel the uncommitted composition, never backspace into the document.
+        // Leave selection and commit to Rime and the user.
+        processKeyEvent(0xff1b, Keycode.KEY_ESC, 0, false, 0)
+        processKeyEvent(0xff1b, Keycode.KEY_ESC, 0, true, 0)
+        replaying = true
+        for (let i = 0; i < code.length; ++i) {
+            const key = Keycode.printable[code[i]].code
+            processKeyEvent(code.charCodeAt(i), key, 0, false, 0)
+            processKeyEvent(code.charCodeAt(i), key, 0, true, 0)
+        }
     }
 
     onQmlImDeactivated: clearLocalCode()

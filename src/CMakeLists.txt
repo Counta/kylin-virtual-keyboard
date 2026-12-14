@@ -22,6 +22,7 @@ set(HEADERS
     localsettings/localsettings.h
     localsettings/viewlocalsettings.h
     screenmanager.h
+    virtualkeyboard/doublepinyin.h
     virtualkeyboard/placementmodemanager.h
     virtualkeyboard/virtualkeyboardmanager.h
     virtualkeyboard/virtualkeyboardmodel.h
@@ -61,6 +62,7 @@ set(SOURCES
     localsettings/viewlocalsettings.cpp
     main.cpp
     screenmanager.cpp
+    virtualkeyboard/doublepinyin.cpp
     virtualkeyboard/placementmodemanager.cpp
     virtualkeyboard/virtualkeyboardmanager.cpp
     virtualkeyboard/virtualkeyboardmodel.cpp

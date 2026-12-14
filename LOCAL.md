@@ -9,6 +9,14 @@
 - src/geometrymanager/ 和 src/virtualkeyboard/ 管理尺寸与窗口。保留原按键尺寸，顶部编码不应改变避让高度。
 - local/workarea/ 包含 Wayland 避让辅助程序和用户服务。local/launcher/ 保存本机自启项和 xcb 启动脚本，当前仅对定制版使用 Qt Quick 软件渲染。
 
+## 微软双拼纠错（试用）
+
+使用 Rime 微软双拼时，在没有输入的顶栏点「双拼纠错 · 关」即可开启，再点可关闭。默认关闭。键盘只保存开关 `correction/mspy`，不保存输入。开启后在后台读取 Fcitx5 数据目录下雾凇拼音的 `rime/cn_dicts/base.dict.yaml`，只索引词频不低于 50000 的二至四字常用词。缺少该词表或 `rime/build/double_pinyin_mspy.schema.yaml` 时不显示开关。Fcitx 只告知键盘当前输入法为 Rime，切换到其他 Rime 方案时请手动关闭。
+
+例如误打 `nihj`，可点顶栏右侧的「改为 你好 / nihk」。Dock 优先用顶栏右侧空白，空间不足时才缩短候选栏。点选后键盘发 Esc 取消当前组合，再输入建议的双拼码，仍需按空格或点候选上屏。忽略提示时原有候选和空格行为不变。只尝试一次邻键替换、相邻换序或去除重复键。整串命中常用词、没有候选反馈、光标不在末尾或收到的预编辑与本机编码不符时不提示。缺少预编辑时依赖虚拟键盘本地推算，混用实体键盘可能不同步。
+
+运行 `./local/test-correction.sh` 用模拟词表、Qt Quick Test 和独立 D-Bus 检查两种布局、点选纠错、退格和候选。该测试不连接桌面输入法。
+
 ## 构建与运行
 
 从仓库根目录运行 ./local/build.sh，产物为 build/kylin-virtual-keyboard 和 build/kylin-workarea。脚本在 build 下生成独立源码副本，避免改写已纳入 Git 的翻译文件。只构建，不安装或重启。构建依赖见上游 README.md，辅助程序还使用 Qt6Widgets、Qt6DBus、xcb、xcb-shape 和 LayerShellQtInterface。

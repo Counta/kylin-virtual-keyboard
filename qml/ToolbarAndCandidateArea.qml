@@ -22,6 +22,11 @@ Item {
     property string composition
     property int caret
     readonly property real unit: virtualKeyboard.cardinalNumber
+    // Dock spans the screen while the candidate strip is scaled and centered.
+    // Use the outer gutter first. Only reserve space that actually overlaps.
+    readonly property real gutter: Math.max(0, (virtualKeyboard.width - width) / 2)
+    readonly property real rightInset: Math.max((virtualKeyboard.isToolbarVisible ? 18 : 3.5) * unit,
+        correction.visible ? correction.anchors.rightMargin + correction.width + unit : 0)
     width: parent.width
     height: virtualKeyboard.toolAndCandidateHeight
 
@@ -31,6 +36,49 @@ Item {
         x: 3.5 * strip.unit
     }
 
+    Rectangle {
+        id: correction
+        objectName: "correctionButton"
+        readonly property var match: virtualKeyboard.suggestion
+        onMatchChanged: correctionTap.unchanged = false
+        visible: !!match || (virtualKeyboard.isToolbarVisible && !strip.composition && !virtualKeyboard.rawCode &&
+                             virtualKeyboard.uniqueName === "rime" && manager.correction.available)
+        anchors.right: parent.right
+        anchors.rightMargin: !match && strip.gutter + 1.5 * strip.unit < width ? 18 * strip.unit
+                             : strip.unit - strip.gutter
+        anchors.verticalCenter: parent.verticalCenter
+        width: 18 * strip.unit
+        height: strip.height * 0.84
+        radius: virtualKeyboard.keyRadius
+        color: correctionTap.pressed ? virtualKeyboard.actionKeyPressedColor
+               : manager.correction.enabled ? (virtualKeyboard.darkMode ? "#233F5F" : "#D4E7FF")
+               : virtualKeyboard.actionKeyNormalColor
+        Text {
+            anchors.centerIn: parent
+            width: parent.width - 2 * strip.unit
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: Math.max(1, Math.round(strip.unit * 2))
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            text: correction.match ? qsTr("改为 ") + correction.match.word + "\n" + correction.match.code
+                                   : qsTr("双拼纠错") + (manager.correction.enabled ? qsTr(" · 开") : qsTr(" · 关"))
+            font.pixelSize: Math.max(1, Math.round(strip.unit * 2.65))
+            color: !manager.correction.enabled ? virtualKeyboard.keyTextColor
+                   : virtualKeyboard.darkMode ? virtualKeyboard.currentIMColor : "#154F92"
+        }
+        MouseArea {
+            id: correctionTap
+            anchors.fill: parent
+            property bool unchanged: false
+            onPressed: unchanged = true
+            onClicked: {
+                if (!unchanged) return
+                if (correction.match) virtualKeyboard.applySuggestion()
+                else manager.correction.enabled = !manager.correction.enabled
+            }
+        }
+    }
+
     // Use one fixed-height strip so composing never resizes the work area.
     TextInput {
         id: preedit
@@ -38,7 +86,7 @@ Item {
         anchors.left: handle.right
         anchors.leftMargin: 2 * strip.unit
         anchors.right: parent.right
-        anchors.rightMargin: strip.unit * (virtualKeyboard.isToolbarVisible ? 18 : 4)
+        anchors.rightMargin: strip.rightInset
         anchors.top: parent.top
         anchors.topMargin: strip.unit * 0.25
         height: virtualKeyboard.preeditHeight
@@ -54,9 +102,10 @@ Item {
     }
 
     CandidateList {
+        objectName: "candidateList"
         anchors.left: handle.right
         anchors.right: parent.right
-        anchors.rightMargin: 3.5 * strip.unit
+        anchors.rightMargin: strip.rightInset
         anchors.top: preedit.visible ? preedit.bottom : parent.top
         anchors.bottom: parent.bottom
         anchors.bottomMargin: preedit.visible ? strip.unit * 0.45 : 0
