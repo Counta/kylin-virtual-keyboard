@@ -24,7 +24,6 @@ Column {
     property var globalKeyRepeaterTimer
     width: parent.width
     spacing: virtualKeyboard.keySpacing
-    visible: virtualKeyboard.layout == "classic" ? true : false
 
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -114,7 +113,8 @@ Column {
         ActionKey{ label: "left"; actionKeyImgPath: "qrc:/img/left.svg"; keycode: Keycode.KEY_LEFT }
         ActionKey{ label: "down"; actionKeyImgPath: "qrc:/img/down.svg"; keycode: Keycode.KEY_DOWN }
         ActionKey{ label: "right"; actionKeyImgPath: "qrc:/img/right.svg"; keycode: Keycode.KEY_RIGHT }
-        CtrlKey{ keycode: Keycode.KEY_RIGHTCTRL }
+        CtrlKey{ visible: virtualKeyboard.isFloatMode; keycode: Keycode.KEY_RIGHTCTRL }
+        LayoutKey { visible: !virtualKeyboard.isFloatMode; label: "ABC" }
     }
 }
 

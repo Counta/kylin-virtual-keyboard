@@ -21,6 +21,7 @@ import "../js/utils.js" as Utils
 
 BaseKey {
     property string shiftedText
+    property var swipe: null
     property color normalColor: virtualKeyboard.charKeyNormalColor
         property color pressedColor: virtualKeyboard.charKeyPressedColor
             property color hoverColor: virtualKeyboard.charKeyHoverColor
@@ -56,23 +57,53 @@ BaseKey {
     MultiPointTouchArea {
         anchors.fill: parent
         maximumTouchPoints: 1
-        onReleased: {
-            console.debug('MultiPointTouchArea,onReleased')
-            keyBackground.state = "NORMAL"
+        id: touch
+        property bool pending: false
+        property bool sent: false
 
-            resetGlobalTimersIfNecessary()
-
-            sendKeyReleaseEvent()
+        // Finish an undecided tap before a second thumb types the next key.
+        function finishTap() {
+            if (!pending) return
+            pending = false
+            if (swipe.selected) {
+                swipe.sendSymbol()
+                swipe.selected = false
+            } else {
+                sendKeyPressEvent()
+                sendKeyReleaseEvent()
+            }
             charKeyClicked()
         }
 
-        onPressed: {
-            console.debug('MultiPointTouchArea,onPressed')
+        onPressed: function(touchPoints) {
             keyBackground.state = "PRESSED"
-
             startGlobalLongPressTimer()
-
-            sendKeyPressEvent()
+            pending = !!swipe
+            sent = !pending
+            if (pending) swipe.begin(touchPoints[0])
+            else sendKeyPressEvent()
+        }
+        onUpdated: function(touchPoints) {
+            if (pending) swipe.update(touchPoints[0])
+        }
+        onReleased: function(touchPoints) {
+            keyBackground.state = "NORMAL"
+            resetGlobalTimersIfNecessary()
+            if (pending) {
+                swipe.update(touchPoints[0])
+                finishTap()
+            } else if (sent) {
+                sendKeyReleaseEvent()
+                charKeyClicked()
+            }
+            sent = false
+        }
+        onCanceled: {
+            keyBackground.state = "NORMAL"
+            resetGlobalTimersIfNecessary()
+            if (sent) sendKeyReleaseEvent()
+            if (swipe) swipe.selected = false
+            pending = sent = false
         }
     }
 
@@ -134,6 +165,7 @@ BaseKey {
     }
 
     function startGlobalLongPressTimer() {
+        if (globalLongPressTimer) globalLongPressTimer.finishTap()
         resetGlobalLongPressTimer()
         resetGlobalKeyRepeaterTimer()
 
@@ -152,7 +184,16 @@ BaseKey {
         id: longPressTimer
         interval: virtualKeyboard.longPressInterval
         repeat: false
-        onTriggered: startGlobalKeyRepeaterTimer()
+        function finishTap() { touch.finishTap() }
+        onTriggered: {
+            if (touch.pending) {
+                if (swipe.selected) return
+                touch.pending = false
+                touch.sent = true
+                sendKeyPressEvent()
+            }
+            startGlobalKeyRepeaterTimer()
+        }
     }
 
     Timer {

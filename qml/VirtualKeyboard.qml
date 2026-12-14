@@ -117,7 +117,7 @@ Rectangle {
     property bool isToolAreaVisible: false
     property bool isKeyBoardLayoutVisible: true
     property bool isAllLayoutListVisible: false
-    property string layout: "classic"
+    property bool splitDock: true
     property bool isCurrentIMListVisible: false
     property bool isShiftKeyLongPressed: shiftState === "LONG_PRESSED" ||
                                          shiftState === "OPEN_LONG_PRESSED"

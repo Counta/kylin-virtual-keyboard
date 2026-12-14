@@ -7,6 +7,8 @@
         <file>qml/CandidateList.qml</file>
         <file>qml/KeyboardLayoutArea.qml</file>
         <file>qml/ClassicKeyboardLayout.qml</file>
+        <file>qml/SplitKeyboardLayout.qml</file>
+        <file>qml/key/LayoutKey.qml</file>
         <file>qml/HideButton.qml</file>
         <file>qml/Separator.qml</file>
         <file>qml/key/ActionKey.qml</file>
@@ -36,6 +38,7 @@
         <file>img/downfloat.svg</file>
         <file>qml/DragBar.qml</file>
         <file>img/space.svg</file>
+        <file>img/language.svg</file>
         <file>img/backspace.svg</file>
         <file>img/close.svg</file>
         <file>img/close_pressed.svg</file>
