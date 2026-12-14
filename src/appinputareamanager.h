@@ -37,6 +37,7 @@ private:
     void connectSignal();
 
 private:
+    const bool useWaylandWorkarea_;
     QRect virtualKeyboardRect_;
     QWidget dummyWidget_;
     QTimer oneshotTimer_;

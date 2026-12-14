@@ -26,14 +26,28 @@
 #endif
 
 AppInputAreaManager::AppInputAreaManager(QObject *parent)
-    : QObject(parent), dummyWidget_(nullptr), oneshotTimer_(nullptr) {
+    : QObject(parent),
+      useWaylandWorkarea_(!qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") &&
+                          qEnvironmentVariable("XDG_CURRENT_DESKTOP")
+                              .split(':').contains("KDE", Qt::CaseInsensitive)),
+      dummyWidget_(nullptr), oneshotTimer_(nullptr) {
+    // kylin-workarea tracks the keyboard directly on Plasma Wayland.
+    // Mapping even an invisible X11 spacer can take focus from the editor,
+    // triggering a hide, refocus and show cycle in Fcitx.
+    if (useWaylandWorkarea_) {
+        return;
+    }
+
+    dummyWidget_.setWindowFlags(Qt::FramelessWindowHint |
+                                Qt::WindowDoesNotAcceptFocus |
+                                Qt::WindowTransparentForInput);
+    dummyWidget_.setAttribute(Qt::WA_ShowWithoutActivating);
+    dummyWidget_.setAttribute(Qt::WA_TranslucentBackground);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KX11Extras::setType(dummyWidget_.winId(), NET::Dock);
 #else
     KWindowSystem::setType(dummyWidget_.winId(), NET::Dock);
 #endif
-    dummyWidget_.setWindowFlags(Qt::FramelessWindowHint);
-    dummyWidget_.setAttribute(Qt::WA_TranslucentBackground);
     oneshotTimer_.setSingleShot(true);
     connectSignal();
 }
@@ -60,12 +74,18 @@ void AppInputAreaManager::connectSignal() {
 }
 
 void AppInputAreaManager::raiseInputArea(const QRect &virtualKeyboardRect) {
+    if (useWaylandWorkarea_) {
+        return;
+    }
     virtualKeyboardRect_ = virtualKeyboardRect;
 
     oneshotTimer_.start(SHOW_DELAY_TIME);
 }
 
 void AppInputAreaManager::fallInputArea() {
+    if (useWaylandWorkarea_) {
+        return;
+    }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     KX11Extras::setExtendedStrut(dummyWidget_.winId(), 0, 0, 0, 0, 0, 0, 0, 0,
                                  0, 0, 0, 0);
