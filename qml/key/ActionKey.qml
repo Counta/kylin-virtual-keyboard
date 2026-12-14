@@ -16,6 +16,7 @@
 */
 
 import QtQuick 2.0
+import QtQuick.Controls.impl 2.15
 
 CharKey {
     normalColor: virtualKeyboard.actionKeyNormalColor
@@ -43,7 +44,8 @@ CharKey {
 
     Component {
         id: actionKeyComponent
-        Image {
+        IconImage {
+            color: virtualKeyboard.iconTint
             source: actionKeyImgPath
         }
     }

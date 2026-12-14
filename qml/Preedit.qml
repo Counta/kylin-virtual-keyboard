@@ -30,7 +30,7 @@ Rectangle {
         id: preeditText
         font.pointSize: virtualKeyboard.preeditTextFontSize
         anchors.verticalCenter: parent.verticalCenter
-        color: "black"
+        color: virtualKeyboard.keyTextColor
         cursorVisible: text.length != 0
 
         // 暂不支持通过点击改变光标位置

@@ -33,7 +33,7 @@ Item {
                 width: Math.max(2, Math.round(virtualKeyboard.cardinalNumber * 0.82))
                 height: width
                 radius: width / 2
-                color: dragArea.pressed ? virtualKeyboard.candidateHighlightColor : "#687481"
+                color: dragArea.pressed ? virtualKeyboard.candidateHighlightColor : virtualKeyboard.dragHandleColor
             }
         }
     }

@@ -53,7 +53,7 @@ CharKey {
         Label {
             id: shiftLabel_
             text: shiftedText
-            color: "black"
+            color: virtualKeyboard.keyTextColor
             font.pointSize: virtualKeyboard.shiftFontSize
             font.weight: Font.Light
             anchors {

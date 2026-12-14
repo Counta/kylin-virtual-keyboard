@@ -17,18 +17,25 @@
 
 import QtQuick 2.0
 import QtQuick.Controls 2.12
+import QtQuick.Controls.impl 2.15
 import QtQml 2.1
 import "../js/utils.js" as Utils
 
 SwitchKey {
     id: changeIm
 
-    property int iconSize: 16
+    readonly property int iconSize: virtualKeyboard.toolbarSize * 1.2
+    property string inputIconName: virtualKeyboard.currentIM.split("|")[3] || ""
     keyLabel.visible: false
-    icon.name: virtualKeyboard.currentIM.split("|")[3]
 
-    icon.width: iconSize
-    icon.height: iconSize
+    IconImage {
+        anchors.centerIn: parent
+        sourceSize: Qt.size(changeIm.iconSize, changeIm.iconSize)
+        name: changeIm.inputIconName
+        source: "qrc:/img/language.svg"
+        color: virtualKeyboard.changeIMState == "OPEN" ? "white" : virtualKeyboard.iconTint
+    }
+
     Binding {
         target: changeIm
         property: "switchKeyState"
@@ -41,13 +48,6 @@ SwitchKey {
             imList.close()
         }
     }
-    Connections {
-        target: virtualKeyboard
-        onToolbarSizeChanged: {
-            iconSize = virtualKeyboard.toolbarSize * 1.2
-        }
-    }
-
     multiPointTouchArea.onReleased: {
         if(virtualKeyboard.changeIMState == "NORMAL"){
             virtualKeyboard.changeIMState = "OPEN"

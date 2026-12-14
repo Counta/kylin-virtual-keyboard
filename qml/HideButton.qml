@@ -16,6 +16,7 @@
 */
 
 import QtQuick 2.0
+import QtQuick.Controls.impl 2.15
 import QtQuick.Controls 2.0
 
 Rectangle {
@@ -26,8 +27,8 @@ Rectangle {
     anchors.rightMargin: virtualKeyboard.cardinalNumber * 3.5
     color: virtualKeyboard.virtualKeyboardColor
 
-    Image {
-        id: hideButtonImg
+    IconImage {
+        color: closeArea.pressed ? virtualKeyboard.candidateHighlightColor : virtualKeyboard.iconTint
         anchors.centerIn: parent
         sourceSize: Qt.size(parent.width, parent.width)
         source: "qrc:/img/close.svg"
@@ -40,12 +41,9 @@ Rectangle {
     }
 
     MouseArea {
+        id: closeArea
         anchors.fill: parent
         hoverEnabled: true
-
-        onPressed: {
-            hideButtonImg.source = "qrc:/img/close_pressed.svg"
-        }
 
         onReleased: {
             virtualKeyboard.hideVirtualKeyboard()

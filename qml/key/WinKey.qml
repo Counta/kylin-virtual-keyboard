@@ -17,6 +17,7 @@
 
 import "../js/utils.js" as Utils
 import QtQuick 2.0
+import QtQuick.Controls.impl 2.15
 
 TemporarySwitchKey {
     id: win
@@ -89,7 +90,8 @@ TemporarySwitchKey {
     Component {
         id: winKeyComponent
 
-        Image {
+        IconImage {
+            color: virtualKeyboard.iconTint
             source: winKeyImgPath
         }
 

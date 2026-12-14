@@ -47,7 +47,7 @@ ToolButton {
         id: keyLabel_
 
         text: label
-        color: "black"
+        color: virtualKeyboard.keyTextColor
         font.pointSize: fontSize
         font.weight: Font.Light
         anchors.fill: parent

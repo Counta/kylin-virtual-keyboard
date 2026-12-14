@@ -16,6 +16,7 @@
 */
 
 import QtQuick 2.0
+import QtQuick.Controls.impl 2.15
 import QtQuick.Controls 2.0
 
 Rectangle {
@@ -28,7 +29,8 @@ Rectangle {
     anchors.right: alignmentRight.left
     anchors.rightMargin: virtualKeyboard.cardinalNumber * 3.5
     color: virtualKeyboard.virtualKeyboardColor
-    Image {
+    IconImage {
+        color: virtualKeyboard.iconTint
         id: placementModelButtonImg
         sourceSize: Qt.size(parent.width, parent.width)
         source: "qrc:/img/upfloat.svg"

@@ -68,7 +68,7 @@ Item {
             anchors.topMargin: split.gap * 0.35
             text: letter.symbol ? letter.symbol[0] : ""
             font.pixelSize: Math.round(letter.height * 0.24)
-            color: "#525e69"
+            color: virtualKeyboard.symbolHintColor
         }
     }
 
@@ -157,9 +157,7 @@ Item {
         ChangeImKey {
             width: split.pitch - split.gap
             height: split.rowHeight
-            icon.name: ""
-            icon.source: "qrc:/img/language.svg"
-            iconSize: virtualKeyboard.toolbarSize * 1.2
+            inputIconName: ""
         }
         SpaceKey {
             width: split.width - 6.8 * split.pitch

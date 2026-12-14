@@ -71,30 +71,38 @@ Rectangle {
     property int dropShadowVerticalOffset: cardinalNumber/4
 
     //颜色相关
-    property color virtualKeyboardColor: "#EBEDEF"   /*虚拟键盘背景色*/
-    property color charKeyNormalColor: "#FFFFFF"    /*字符按键默认态颜色*/
-    property color charKeyPressedColor: "#DDE0E4"   /*字符按键按下态颜色*/
-    property color charKeyHoverColor: "#EDF1F5"    /*字符按键悬浮态颜色*/
-    property color charKeyDropShadowColor: "#95A0AD"    /*字符按键偏移色*/
+    SystemPalette { id: systemPalette }
+    readonly property bool darkMode: systemPalette.window.hslLightness < systemPalette.windowText.hslLightness
+    readonly property color keyTextColor: darkMode ? "#F5F7FA" : "black"
+    readonly property color iconTint: darkMode ? keyTextColor : "transparent"
+    readonly property color symbolHintColor: darkMode ? "#C4CEDA" : "#525e69"
+    readonly property color preeditTextColor: darkMode ? "#CFDBE8" : "#46586b"
+    readonly property color dragHandleColor: darkMode ? "#A9B6C4" : "#687481"
 
-    property color actionKeyNormalColor: "#CED3D9"     /*动作按键默认态*/
-    property color actionKeyPressedColor: "#A5ACB5"    /*动作按键按下态*/
-    property color actionKeyHoverColor:"#C0C6CE"  /*动作按键悬浮态*/
+    property color virtualKeyboardColor: darkMode ? "#202329" : "#EBEDEF"   /*虚拟键盘背景色*/
+    property color charKeyNormalColor: darkMode ? "#414752" : "#FFFFFF"    /*字符按键默认态颜色*/
+    property color charKeyPressedColor: darkMode ? "#596371" : "#DDE0E4"   /*字符按键按下态颜色*/
+    property color charKeyHoverColor: darkMode ? "#4C5461" : "#EDF1F5"    /*字符按键悬浮态颜色*/
+    property color charKeyDropShadowColor: darkMode ? "#101216" : "#95A0AD"    /*字符按键偏移色*/
 
-    property color switchKeyNormalColor: "#CED3D9"     /*开关按键默认态*/
-    property color switchKeyPressedColor: "#A5ACB5"    /*开关按键按下态*/
-    property color switchKeyOpenColor: "#3690F8"   /*开关按键开启态*/
-    property color switchKeyOpenPressedColor: "#2C73C6"    /*开关按键开启_按下态*/
-    property color switchKeyHoverNormalColor: "#C0C6CE"    /*开关按键默认hover态*/
-    property color switchKeyHoverOpenColor: "#328AF0"  /*开关按键按下hover态*/
-    property color switchKeyNormalDropShadowColor: "#95A0AD"    /*开关按键默认偏移色*/
-    property color switchKeyOpenDropShadowColor: "#1174E5"    /*开关按键开启偏移色*/
-    property color switchKeyOpenPressedDropShadowColor: "#165FB3"    /*开关按键开启_按下偏移色*/
+    property color actionKeyNormalColor: darkMode ? "#303641" : "#CED3D9"     /*动作按键默认态*/
+    property color actionKeyPressedColor: darkMode ? "#515D6C" : "#A5ACB5"    /*动作按键按下态*/
+    property color actionKeyHoverColor: darkMode ? "#3D4652" : "#C0C6CE"  /*动作按键悬浮态*/
 
-    property color currentIMColor: "#328AF0"  /*输入法列表中当前输入法高亮*/
-    property color candidateDefaultColor: "#262626"  /*候选词默认前景色*/
-    property color candidateHighlightColor: "#3790FA"  /*候选词高亮前景色*/
-    property color preeditBottomColor: "#E4E6E9" /*预编辑下方分割线颜色*/
+    property color switchKeyNormalColor: actionKeyNormalColor     /*开关按键默认态*/
+    property color switchKeyPressedColor: actionKeyPressedColor    /*开关按键按下态*/
+    property color switchKeyOpenColor: darkMode ? "#246AB8" : "#3690F8"   /*开关按键开启态*/
+    property color switchKeyOpenPressedColor: darkMode ? "#194E86" : "#2C73C6"    /*开关按键开启_按下态*/
+    property color switchKeyHoverNormalColor: actionKeyHoverColor    /*开关按键默认hover态*/
+    property color switchKeyHoverOpenColor: darkMode ? "#2973C4" : "#328AF0"  /*开关按键按下hover态*/
+    property color switchKeyNormalDropShadowColor: charKeyDropShadowColor    /*开关按键默认偏移色*/
+    property color switchKeyOpenDropShadowColor: darkMode ? "#12447B" : "#1174E5"    /*开关按键开启偏移色*/
+    property color switchKeyOpenPressedDropShadowColor: darkMode ? "#0C325D" : "#165FB3"    /*开关按键开启_按下偏移色*/
+
+    property color currentIMColor: darkMode ? candidateHighlightColor : "#328AF0"  /*输入法列表中当前输入法高亮*/
+    property color candidateDefaultColor: darkMode ? "#F0F4FA" : "#262626"  /*候选词默认前景色*/
+    property color candidateHighlightColor: darkMode ? "#91CAFF" : "#3790FA"  /*候选词高亮前景色*/
+    property color preeditBottomColor: darkMode ? "#424A55" : "#E4E6E9" /*预编辑下方分割线颜色*/
 
     //圆角相关
     property int virtualKeyboardFloatPlacementRadius: 16

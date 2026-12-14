@@ -50,7 +50,7 @@ Item {
         activeFocusOnPress: false
         clip: true
         font.pixelSize: Math.max(1, Math.round(strip.unit * 2.65))
-        color: "#46586b"
+        color: virtualKeyboard.preeditTextColor
     }
 
     CandidateList {
