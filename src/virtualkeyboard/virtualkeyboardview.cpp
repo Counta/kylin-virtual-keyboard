@@ -21,6 +21,15 @@
 #include "screenmanager.h"
 #include "virtualkeyboardsettings/virtualkeyboardsettings.h"
 
+// Keep the stock dock's integer rounding for keys, independent of the
+// compact window height. At fractional scale, a one-unit error affects
+// every row and spacing interval.
+static int dockReferenceHeight() {
+    const auto screen = ScreenManager::getPrimaryScreenSize();
+    const int units = std::max(screen.width(), screen.height()) * (512.0f / 1620.0f);
+    return units * VirtualKeyboardSettings::getInstance().calculateVirtualKeyboardScaleFactor();
+}
+
 VirtualKeyboardView::VirtualKeyboardView(
     QObject &manager, QObject &model,
     std::unique_ptr<PlacementModeManager> placementModeManager,
@@ -138,6 +147,7 @@ void VirtualKeyboardView::initView() {
     view_->rootContext()->setContextProperty("QT_VERSION_MINOR", QT_VERSION_MINOR);
     view_->rootContext()->setContextProperty("QT_VERSION_PATCH", QT_VERSION_PATCH);
 
+    view_->rootContext()->setContextProperty("dockReferenceHeight", dockReferenceHeight());
     view_->setTitle("kylin-virtual-keyboard");
     view_->setColor(QColor(Qt::transparent));
     view_->setSource(QUrl("qrc:/qml/VirtualKeyboard.qml"));
@@ -193,6 +203,8 @@ void VirtualKeyboardView::destroyView() {
 }
 
 void VirtualKeyboardView::emitContentGeometrySignals() {
+    if (view_)
+        view_->rootContext()->setContextProperty("dockReferenceHeight", dockReferenceHeight());
     emit contentHeightChanged();
     emit contentWidthChanged();
 }

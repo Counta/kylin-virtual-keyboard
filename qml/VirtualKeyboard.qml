@@ -15,9 +15,9 @@
 * this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-import QtQuick 2.0
+import QtQuick 2.15
 import "js/utils.js" as Utils
-import QtQuick.Window 2.0
+import QtQuick.Window 2.15
 
 Rectangle {
     id: virtualKeyboard
@@ -27,7 +27,7 @@ Rectangle {
     radius: isFloatMode ? virtualKeyboardFloatPlacementRadius :  0
 
     //候选词
-    property var candidateList
+    readonly property var wordModel: model.words
     //候选列表高亮候选的索引
     property int globalCursorIndex : -1
     //可用输入法列表
@@ -40,10 +40,9 @@ Rectangle {
 
     //大小相关
     /*设置默认值，防止报错，fontSize为0时会报错，加载qml文件时height为0，会导致fontSize为0*/
-    property real cardinalNumber: height == 0 ? 8 : height/(isFloatMode ? 68.5 : 64)
-    property int dragBarHeight: cardinalNumber * 4.5
-    property int preeditHeight: cardinalNumber * 5
-    property int toolAndCandidateHeight: cardinalNumber * 8
+    property real cardinalNumber: height == 0 ? 8 : (isFloatMode ? height/59 : dockReferenceHeight/64)
+    property int preeditHeight: cardinalNumber * 3.8
+    property int toolAndCandidateHeight: Math.max(0, view.contentHeight - keyboardLayoutHeight)
     property int keyboardLayoutHeight: cardinalNumber * 49
     property int keySpacing: cardinalNumber
     property int keyWidth: (virtualKeyboardContent.width - 5*cardinalNumber) * 2/31 - cardinalNumber
@@ -52,8 +51,7 @@ Rectangle {
     property int firstRowKeyHeight: keyHeight * 7/9
     property int keyLableAlignment: keyWidth / 3
     property int keyIconAlignment: keyWidth / 3
-    property int virtualKeyboardAvailableHeight: isFloatMode ? virtualKeyboard.height - dragBar.height
-                                                                 : virtualKeyboard.height
+    property int virtualKeyboardAvailableHeight: virtualKeyboard.height
     property int imListItemHeight: virtualKeyboardAvailableHeight * 1/10
     property int imListItemWidth: virtualKeyboardAvailableHeight * 5/13
     property real fontSize: keyHeight * 6/11 * 7/12
@@ -62,21 +60,15 @@ Rectangle {
     property real fnSymbolKeyFontSize: fontSize * 3/4
     property real actionKeyFontSize: fontSize * 3/4
     property real preeditTextFontSize: fontSize * 3/4
-    property real candidateFontSize: fontSize * 3/4
+    property real candidateFontSize: fontSize * 1.08
     property real imListFontSize: fontSize * 3/4
-    property int preeditX: cardinalNumber * 3.5
-    property int candidateListWidth: virtualKeyboardContent.width - 7*cardinalNumber
     property int toolbarSize: cardinalNumber * 3
-    property int candidateListX: cardinalNumber * 2
-    property int candidateListSpacing: cardinalNumber * 3
     property int keyRadius: cardinalNumber
     property int longPressInterval: 1000
     property int shiftLeftMargin: cardinalNumber
     property int shiftTopMargin: cardinalNumber/2
     property int imLeftMargin: cardinalNumber
     property int dropShadowVerticalOffset: cardinalNumber/4
-    property int dragBarIndicatorWidth: cardinalNumber * 7
-    property int dragBarIndicatorHeight: cardinalNumber/2
 
     //颜色相关
     property color virtualKeyboardColor: "#EBEDEF"   /*虚拟键盘背景色*/
@@ -100,15 +92,12 @@ Rectangle {
     property color switchKeyOpenPressedDropShadowColor: "#165FB3"    /*开关按键开启_按下偏移色*/
 
     property color currentIMColor: "#328AF0"  /*输入法列表中当前输入法高亮*/
-    property color candidateListBackgroundColor: "#DDE0E4"  /*候选词列表背景色*/
     property color candidateDefaultColor: "#262626"  /*候选词默认前景色*/
     property color candidateHighlightColor: "#3790FA"  /*候选词高亮前景色*/
     property color preeditBottomColor: "#E4E6E9" /*预编辑下方分割线颜色*/
-    property color dragBarIndicatorColor: "#1D1D1D" /*拖拽条指示器颜色*/
 
     //圆角相关
     property int virtualKeyboardFloatPlacementRadius: 16
-    property int dragBarIndicatorRadius: 2
 
     //状态相关
     property string letterState: "NORMAL"
@@ -146,16 +135,101 @@ Rectangle {
     signal qmlUpdateCandidateList(var candidateList, int globalCursorIndex)
     signal qmlImDeactivated()
 
-    function processKeyEvent(key, keycode, modifierKeyStates,
-                    isRelease, time) {
-        console.debug('key:', key, ',keycode:', keycode, ',modifierKeyStates:',
-                      modifierKeyStates, ',isRelease:', isRelease, ',time:', time)
+    // Only mirror presses from this keyboard. A candidate response must
+    // confirm composition before showing any locally reconstructed text.
+    property string rawCode: ""
+    property int rawCaret: 0
+    property bool confirmed: false
+    property bool pendingEdit: false
+    property bool correcting: false
+    property bool hasChoices: false
+    readonly property string localPreedit: confirmed && hasChoices && uniqueName === "rime"
+                                           ? rawCode : ""
 
+    Timer {
+        id: unconfirmedTimeout
+        interval: 600
+        onTriggered: if (!confirmed) clearLocalCode()
+    }
+
+    Timer {
+        id: correctionTimeout
+        interval: 15000
+        onTriggered: if (correcting) clearLocalCode()
+    }
+
+    function clearLocalCode() {
+        rawCode = ""
+        rawCaret = 0
+        confirmed = false
+        pendingEdit = false
+        correcting = false
+    }
+
+    function rememberPress(key, modifiers) {
+        if (uniqueName !== "rime" || modifiers || key === 0xffe1 || key === 0xffe2) {
+            clearLocalCode()
+            return
+        }
+        if (key === 0xff08 || key === 0xffff) {
+            var pos = rawCaret - (key === 0xff08 ? 1 : 0)
+            if (pos < 0 || pos >= rawCode.length) return
+            rawCode = rawCode.slice(0, pos) + rawCode.slice(pos + 1)
+            rawCaret = pos
+            pendingEdit = true
+            if (!rawCode.length) clearLocalCode()
+            return
+        }
+        if (key === 0xff51 || key === 0xff53) {
+            rawCaret = Math.max(0, Math.min(rawCode.length, rawCaret + (key === 0xff51 ? -1 : 1)))
+            return
+        }
+        if (key === 0xff52 || key === 0xff54 || key === 0xff55 || key === 0xff56) return
+        // Microsoft double pinyin includes semicolon, backtick and the delimiter.
+        if ((key >= 97 && key <= 122) || (rawCode.length && (key === 59 || key === 39 || key === 96))) {
+            if (rawCode.length >= 96) { clearLocalCode(); return }
+            rawCode = rawCode.slice(0, rawCaret) + String.fromCharCode(key) + rawCode.slice(rawCaret)
+            ++rawCaret
+            pendingEdit = true
+            if (!confirmed && rawCode.length === 1) unconfirmedTimeout.restart()
+            return
+        }
+        // Selection keys, space, return, escape, punctuation and shortcuts.
+        clearLocalCode()
+    }
+
+    function observeChoices(available) {
+        hasChoices = available
+        if (available && pendingEdit && rawCode.length) {
+            confirmed = true
+            correcting = false
+            unconfirmedTimeout.stop()
+            correctionTimeout.stop()
+        } else if (!available) {
+            // No candidates after an ordinary edit is not a commit signal.
+            // Keep only an established composition for subsequent correction.
+            if (confirmed && (pendingEdit || correcting)) {
+                if (!correcting) correctionTimeout.restart()
+                correcting = true
+            } else clearLocalCode()
+        }
+        pendingEdit = false
+    }
+
+    onQmlImDeactivated: clearLocalCode()
+    Connections {
+        target: virtualKeyboard.Window.window
+        function onVisibleChanged() { if (!target.visible) virtualKeyboard.clearLocalCode() }
+    }
+
+    function processKeyEvent(key, keycode, modifierKeyStates, isRelease, time) {
         model.processKeyEvent(key, keycode, modifierKeyStates, isRelease, time)
+        if (!isRelease) rememberPress(key, modifierKeyStates)
     }
 
     function selectCandidate(index) {
         model.selectCandidate(index)
+        clearLocalCode()
     }
 
     function setCurrentIM(imName) {
@@ -163,6 +237,7 @@ Rectangle {
     }
 
     function hideVirtualKeyboard() {
+        clearLocalCode()
         manager.hide()
     }
 
@@ -187,11 +262,11 @@ Rectangle {
             isToolbarVisible = false
         }
         onQmlUpdateCandidateList: (candidateList, globalCursorIndex) => {
+            virtualKeyboard.observeChoices(candidateList.length > 0)
             if(candidateList.length === 0) {
                 showToolbar()
             } else {
-                virtualKeyboard.candidateList = candidateList
-                virtualKeyboard.globalCursorIndex = globalCursorIndex
+                virtualKeyboard.globalCursorIndex = Math.max(0, globalCursorIndex)
                 showCandidateList()
             }
         }
@@ -243,8 +318,8 @@ Rectangle {
     }
 
     onUniqueNameChanged: {
-        console.info('onUniqueNameChanged')
-        for(var i = 0; i<currentIMList.length; i++){
+        clearLocalCode()
+        for(var i = 0; currentIMList && i<currentIMList.length; i++){
             if(currentIMList[i].includes(uniqueName)){
                 currentIM = currentIMList[i]
             }
@@ -260,28 +335,12 @@ Rectangle {
 
         anchors.horizontalCenter: parent.horizontalCenter
         
-        DragBar {
-            id: dragBar
-            anchors.top: parent.top
-        }
-
-        Preedit {
-            id: preedit
-            anchors.top: dragBar.visible ? dragBar.bottom : parent.top
-            cursorPosition: model.preeditCaret
-            text: model.preeditText
-        }
-
-        Separator {
-            id: separator
-            anchors.top: preedit.bottom
-        }
-        
         ToolbarAndCandidateArea {
-            id: toolbarAndCandidate
-            anchors.top: separator.bottom
+            anchors.top: parent.top
+            composition: model.preeditText || virtualKeyboard.localPreedit
+            caret: model.preeditText ? model.preeditCaret : virtualKeyboard.rawCaret
         }
-        
+
         KeyboardLayoutArea {
             id: keyboardLayoutArea
             anchors.bottom: virtualKeyboardContent.bottom

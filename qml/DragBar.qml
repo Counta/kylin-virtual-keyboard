@@ -17,54 +17,39 @@
 
 import QtQuick 2.0
 
-Rectangle {
-    width: parent.width
-    height: virtualKeyboard.dragBarHeight
-    color: virtualKeyboard.virtualKeyboardColor
-    radius: virtualKeyboard.virtualKeyboardFloatPlacementRadius
+Item {
+    id: grip
+    visible: virtualKeyboard.isFloatMode
+    width: visible ? 11 * virtualKeyboard.cardinalNumber : 0
+    height: parent.height
 
-    property int startX: 0;
-        property int startY: 0;
-
-            MouseArea {
-                anchors.fill: parent
-                onPressed: {
-                    startX = mouseX
-                    startY = mouseY
-                }
-                onPositionChanged: {
-                    virtualKeyboard.moveBy(mouseX - startX, mouseY - startY)
-                }
-
-                onReleased: {
-                    virtualKeyboard.endDrag()
-                }
-            }
-
+    Grid {
+        anchors.centerIn: parent
+        columns: 2
+        spacing: Math.max(2, Math.round(virtualKeyboard.cardinalNumber * 0.75))
+        Repeater {
+            model: 6
             Rectangle {
-                id: dragBarIndicator
-                anchors.centerIn: parent
-                width: virtualKeyboard.dragBarIndicatorWidth
-                height: virtualKeyboard.dragBarIndicatorHeight
-                color: virtualKeyboard.dragBarIndicatorColor
-                radius: virtualKeyboard.dragBarIndicatorRadius
+                width: Math.max(2, Math.round(virtualKeyboard.cardinalNumber * 0.82))
+                height: width
+                radius: width / 2
+                color: dragArea.pressed ? virtualKeyboard.candidateHighlightColor : "#687481"
             }
-
-            state: virtualKeyboard.placementMode
-            states: [
-                State {
-                    name: "EXPANSION"
-                    PropertyChanges {
-                        target: dragBar
-                        visible: false
-                    }
-                },
-                State {
-                    name: "FLOAT"
-                    PropertyChanges {
-                        target: dragBar
-                        visible: true
-                    }
-                }
-            ]
         }
+    }
+
+    MouseArea {
+        id: dragArea
+        anchors.fill: parent
+        preventStealing: true
+        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        property point origin
+        onPressed: origin = Qt.point(mouseX, mouseY)
+        onPositionChanged: {
+            if (pressed)
+                virtualKeyboard.moveBy(Math.round(mouseX - origin.x), Math.round(mouseY - origin.y))
+        }
+        onReleased: virtualKeyboard.endDrag()
+        onCanceled: virtualKeyboard.endDrag()
+    }
+}

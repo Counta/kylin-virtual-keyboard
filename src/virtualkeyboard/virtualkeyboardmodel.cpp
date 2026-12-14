@@ -28,9 +28,23 @@ VirtualKeyboardModel::VirtualKeyboardModel(QObject *parent) : QObject(parent) {
     initDBusServiceWatcher();
 }
 
+// Keep delegates alive between key presses, including identical release replies.
+void KeyboardCandidates::updateWords(const QStringList &words) {
+    if (words_ == words) return;
+    const int oldCount = rowCount(), newCount = int(words.size());
+    const int common = qMin(oldCount, newCount);
+    if (oldCount > newCount) beginRemoveRows({}, newCount, oldCount - 1);
+    if (oldCount < newCount) beginInsertRows({}, oldCount, newCount - 1);
+    words_ = words;
+    if (oldCount > newCount) endRemoveRows();
+    if (oldCount < newCount) endInsertRows();
+    if (common) emit dataChanged(index(0), index(common - 1), {Qt::DisplayRole});
+}
+
 void VirtualKeyboardModel::updateCandidateArea(
     const QVariant &candidateTextList, bool /*hasPrev*/, bool /*hasNext*/,
     int /*pageIndex*/, int globalCursorIndex) {
+    words_.updateWords(candidateTextList.toStringList());
     emit updateCandidateArea(candidateTextList, globalCursorIndex);
 }
 
@@ -146,6 +160,7 @@ void VirtualKeyboardModel::setCurrentIMList(
 int VirtualKeyboardModel::getPreeditCaret() const { return preeditCaret_; }
 
 void VirtualKeyboardModel::setPreeditCaret(int preeditCaret) {
+    if (preeditCaret_ == preeditCaret) return;
     preeditCaret_ = preeditCaret;
 
     emit preeditCaretChanged();
@@ -154,6 +169,7 @@ void VirtualKeyboardModel::setPreeditCaret(int preeditCaret) {
 QString VirtualKeyboardModel::getPreeditText() const { return preeditText_; }
 
 void VirtualKeyboardModel::setPreeditText(const QString &preeditText) {
+    if (preeditText_ == preeditText) return;
     preeditText_ = preeditText;
 
     emit preeditTextChanged();

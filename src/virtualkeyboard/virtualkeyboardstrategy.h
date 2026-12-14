@@ -52,7 +52,7 @@ private:
         return std::max(viewPortSize.width(), viewPortSize.height());
     }
 
-    float getViewHeightRatio() const override { return 548.0 / 1620.0; }
+    float getViewHeightRatio() const override { return 472.0 / 1620.0; }
 
 private:
     static constexpr float defaultRightMarginRatio_ = 0.25f;

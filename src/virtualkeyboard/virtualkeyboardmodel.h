@@ -22,8 +22,24 @@
 #include <QDBusInterface>
 #include <QDBusServiceWatcher>
 #include <QObject>
+#include <QAbstractListModel>
 #include "ipc/fcitxcontrollerserviceproxy.h"
 #include "ipc/ukuimenuserviceproxy.h"
+
+class KeyboardCandidates final : public QAbstractListModel {
+public:
+    int rowCount(const QModelIndex &parent = {}) const override {
+        return parent.isValid() ? 0 : int(words_.size());
+    }
+    QVariant data(const QModelIndex &idx, int role) const override {
+        if (role != Qt::DisplayRole || !idx.isValid() || idx.row() >= rowCount())
+            return {};
+        return words_.at(idx.row());
+    }
+    void updateWords(const QStringList &words);
+private:
+    QStringList words_;
+};
 
 class VirtualKeyboardModel : public QObject {
     Q_OBJECT
@@ -32,6 +48,8 @@ public:
     ~VirtualKeyboardModel() override = default;
 
 public:
+    Q_PROPERTY(QAbstractItemModel *words READ words CONSTANT)
+    QAbstractItemModel *words() { return &words_; }
     Q_PROPERTY(QString uniqueName READ getUniqueName NOTIFY uniqueNameChanged);
     Q_PROPERTY(QVariant currentIMList READ getCurrentIMList NOTIFY
                    currentIMListChanged);
@@ -100,6 +118,7 @@ private:
     std::unique_ptr<FcitxControllerServiceProxy> fcitx5Controller_ = nullptr;
     std::unique_ptr<UkuiMenuServiceProxy> ukuiMenuServiceProxy_ = nullptr;
 
+    KeyboardCandidates words_;
     QString uniqueName_;
 
     QVariant currentIMList_;

@@ -15,55 +15,44 @@
 * this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-import QtQuick 2.0
-import QtQuick.Controls 2.0
+import QtQuick 2.15
 
-Rectangle {
-    width: parent.width
-    height: virtualKeyboard.toolAndCandidateHeight
-    color: virtualKeyboard.virtualKeyboardColor
+ListView {
+    id: candidates
     visible: !virtualKeyboard.isToolbarVisible
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    orientation: ListView.Horizontal
+    model: virtualKeyboard.wordModel
+    reuseItems: true
+    currentIndex: virtualKeyboard.globalCursorIndex
 
-    Rectangle {
-        id: candidateListRectangle
-        width: virtualKeyboard.candidateListWidth
-        height: virtualKeyboard.toolAndCandidateHeight - virtualKeyboard.cardinalNumber
-        color: virtualKeyboard.candidateListBackgroundColor
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: cardinalNumber
-        radius: 15
-        ListView {
-            x: virtualKeyboard.candidateListX
-            width: virtualKeyboard.candidateListWidth - x
-            height: parent.height
-            visible: true
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            orientation: ListView.Horizontal
-            model: virtualKeyboard.candidateList
-            spacing: 20
-            currentIndex: virtualKeyboard.globalCursorIndex
-            delegate: Text {
-                id: candidate
-                text: modelData
-                color: ListView.isCurrentItem
-                ? virtualKeyboard.candidateHighlightColor
-                : virtualKeyboard.candidateDefaultColor
-                font.pointSize: virtualKeyboard.candidateFontSize
-                // TODO(litian): 使用更好的方式使候选词居中
-                /*设置居中，设置anchors.verticalCenter: parent.verticalCenter会报错
-                TypeError: Cannot read property 'verticalCenter' of null, 因此手动计算居中位置*/
-                y: (candidateListRectangle.height - height)/2
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        virtualKeyboard.selectCandidate(index)
-                        console.debug("点击了", index, modelData)
-                    }
-                }
-            }
+    function revealSelection() {
+        if (visible && currentIndex >= 0 && currentIndex < count)
+            positionViewAtIndex(currentIndex, ListView.Contain)
+    }
+    onCurrentIndexChanged: Qt.callLater(revealSelection)
+    onCountChanged: Qt.callLater(revealSelection)
+    Connections {
+        target: virtualKeyboard.wordModel
+        function onDataChanged() { Qt.callLater(candidates.revealSelection) }
+    }
+    onWidthChanged: Qt.callLater(revealSelection)
+
+    delegate: Text {
+        text: model.display
+        textFormat: Text.PlainText
+        font.pointSize: virtualKeyboard.candidateFontSize
+        color: ListView.isCurrentItem ? virtualKeyboard.candidateHighlightColor
+                                      : virtualKeyboard.candidateDefaultColor
+        height: candidates.height
+        width: Math.max(virtualKeyboard.cardinalNumber * 8, implicitWidth + virtualKeyboard.cardinalNumber * 4)
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: Text.AlignHCenter
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: virtualKeyboard.selectCandidate(index)
         }
     }
-
 }
-

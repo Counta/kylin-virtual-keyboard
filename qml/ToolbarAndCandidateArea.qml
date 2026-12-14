@@ -15,12 +15,50 @@
 * this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-import QtQuick 2.0
+import QtQuick 2.15
 
-Rectangle {
+Item {
+    id: strip
+    property string composition
+    property int caret
+    readonly property real unit: virtualKeyboard.cardinalNumber
     width: parent.width
     height: virtualKeyboard.toolAndCandidateHeight
-    color: virtualKeyboard.virtualKeyboardColor
+
     Toolbar {}
-    CandidateList {}
+    DragBar {
+        id: handle
+        x: 3.5 * strip.unit
+    }
+
+    // Use one fixed-height strip so composing never resizes the work area.
+    TextInput {
+        id: preedit
+        visible: text.length > 0
+        anchors.left: handle.right
+        anchors.leftMargin: 2 * strip.unit
+        anchors.right: parent.right
+        anchors.rightMargin: strip.unit * (virtualKeyboard.isToolbarVisible ? 18 : 4)
+        anchors.top: parent.top
+        anchors.topMargin: strip.unit * 0.25
+        height: virtualKeyboard.preeditHeight
+        verticalAlignment: TextInput.AlignVCenter
+        text: strip.composition
+        cursorPosition: Math.max(0, Math.min(text.length, strip.caret))
+        cursorVisible: visible
+        readOnly: true
+        activeFocusOnPress: false
+        clip: true
+        font.pixelSize: Math.max(1, Math.round(strip.unit * 2.65))
+        color: "#46586b"
+    }
+
+    CandidateList {
+        anchors.left: handle.right
+        anchors.right: parent.right
+        anchors.rightMargin: 3.5 * strip.unit
+        anchors.top: preedit.visible ? preedit.bottom : parent.top
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: preedit.visible ? strip.unit * 0.45 : 0
+    }
 }
