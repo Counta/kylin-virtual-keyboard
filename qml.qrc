@@ -8,6 +8,7 @@
         <file>qml/KeyboardLayoutArea.qml</file>
         <file>qml/ClassicKeyboardLayout.qml</file>
         <file>qml/SplitKeyboardLayout.qml</file>
+        <file>qml/SymbolKeyboardLayout.qml</file>
         <file>qml/key/LayoutKey.qml</file>
         <file>qml/HideButton.qml</file>
         <file>qml/Separator.qml</file>

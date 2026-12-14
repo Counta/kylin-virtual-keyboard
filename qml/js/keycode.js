@@ -15,6 +15,8 @@
 * this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
+.pragma library
+
 const KEY_ESC = 9;
 const KEY_1 = 10;
 const KEY_2 = 11;
@@ -93,3 +95,23 @@ const KEY_DOWN = 116;
 const KEY_DELETE = 119;
 const KEY_LEFTSUPER = 133;
 const KEY_RIGHTSUPER = 134;
+
+// A printed character and its Shift variant share the same physical XKB key.
+const printable = {}
+function pair(code, plain, shifted) {
+    printable[plain] = { code: code, shift: 0 }
+    printable[shifted] = { code: code, shift: 1 }
+}
+for (let i = 0; i < 10; ++i)
+    pair(KEY_1 + i, "1234567890"[i], "!@#$%^&*()"[i])
+pair(KEY_GRAVE, "`", "~")
+pair(KEY_MINUS, "-", "_")
+pair(KEY_EQUAL, "=", "+")
+pair(KEY_LEFTBRACE, "[", "{")
+pair(KEY_RIGHTBRACE, "]", "}")
+pair(KEY_BACKSLASH, "\\", "|")
+pair(KEY_SEMICOLON, ";", ":")
+pair(KEY_APOSTROPHE, "'", '"')
+pair(KEY_COMMA, ",", "<")
+pair(KEY_DOT, ".", ">")
+pair(KEY_SLASH, "/", "?")

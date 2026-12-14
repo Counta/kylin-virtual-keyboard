@@ -21,6 +21,7 @@ import "../js/utils.js" as Utils
 
 BaseKey {
     property string shiftedText
+    property int fixedModifiers: -1
     property var swipe: null
     signal swipeFinished()
     property color normalColor: virtualKeyboard.charKeyNormalColor
@@ -29,7 +30,7 @@ BaseKey {
 
     function sendKeyEvent(isRelease) {
         var keysym = Utils.getKeysymByKeyLabel(keyLabel.text)
-        var modifierKeyState = Utils.getModifierKeyStates()
+        var modifierKeyState = fixedModifiers < 0 ? Utils.getModifierKeyStates() : fixedModifiers
         virtualKeyboard.processKeyEvent(keysym, keycode, modifierKeyState, isRelease, Date())
     }
 

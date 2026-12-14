@@ -15,18 +15,11 @@ Item {
                                            Math.max(view.contentWidth * 0.057, rowHeight * 1.25))
     readonly property real wide: 1.4 * pitch - gap
 
-    // Symbol, physical XKB keycode, Shift level. Both copies of G/V share a mapping.
+    // Both copies of G/V share the same swipe character.
     readonly property var symbols: ({
-        q: ["1", Keycode.KEY_1], w: ["2", Keycode.KEY_2], e: ["3", Keycode.KEY_3],
-        r: ["4", Keycode.KEY_4], t: ["5", Keycode.KEY_5], y: ["6", Keycode.KEY_6],
-        u: ["7", Keycode.KEY_7], i: ["8", Keycode.KEY_8], o: ["9", Keycode.KEY_9],
-        p: ["0", Keycode.KEY_0],
-        a: ["@", Keycode.KEY_2, 1], s: ["#", Keycode.KEY_3, 1], d: ["$", Keycode.KEY_4, 1],
-        f: ["_", Keycode.KEY_MINUS, 1], g: ["&", Keycode.KEY_7, 1], h: ["-", Keycode.KEY_MINUS],
-        j: ["+", Keycode.KEY_EQUAL, 1], k: ["(", Keycode.KEY_9, 1], l: [")", Keycode.KEY_0, 1],
-        z: ["`", Keycode.KEY_GRAVE], x: ['"', Keycode.KEY_APOSTROPHE, 1], c: [".", Keycode.KEY_DOT],
-        v: [":", Keycode.KEY_SEMICOLON, 1], b: [";", Keycode.KEY_SEMICOLON],
-        n: ["!", Keycode.KEY_1, 1], m: ["?", Keycode.KEY_SLASH, 1]
+        q: "1", w: "2", e: "3", r: "4", t: "5", y: "6", u: "7", i: "8", o: "9", p: "0",
+        a: "@", s: "#", d: "$", f: "_", g: "&", h: "-", j: "+", k: "(", l: ")",
+        z: "`", x: '"', c: ".", v: ":", b: ";", n: "!", m: "?"
     })
 
     component SwipeLetter: LetterKey {
@@ -46,17 +39,17 @@ Item {
             }
         }
         onSwipeFinished: {
-            const key = letter.symbol
-            const modifiers = (Utils.getModifierKeyStates() & ~1) | (key[2] || 0)
-            const sym = key[0].charCodeAt(0)
-            virtualKeyboard.processKeyEvent(sym, key[1], modifiers, false, Date())
-            virtualKeyboard.processKeyEvent(sym, key[1], modifiers, true, Date())
+            const key = Keycode.printable[letter.symbol]
+            const modifiers = (Utils.getModifierKeyStates() & ~1) | key.shift
+            const sym = letter.symbol.charCodeAt(0)
+            virtualKeyboard.processKeyEvent(sym, key.code, modifiers, false, Date())
+            virtualKeyboard.processKeyEvent(sym, key.code, modifiers, true, Date())
         }
         keyLabel.visible: !swipe.selected
         Text {
             anchors.centerIn: parent
             visible: letter.swipe.selected
-            text: letter.symbol ? letter.symbol[0] : ""
+            text: letter.symbol || ""
             font.pointSize: letter.fontSize
             color: virtualKeyboard.candidateHighlightColor
         }
@@ -66,7 +59,7 @@ Item {
             anchors.rightMargin: split.gap
             anchors.top: parent.top
             anchors.topMargin: split.gap * 0.35
-            text: letter.symbol ? letter.symbol[0] : ""
+            text: letter.symbol || ""
             font.pixelSize: Math.round(letter.height * 0.24)
             color: virtualKeyboard.symbolHintColor
         }
@@ -152,15 +145,20 @@ Item {
     Row {
         y: 3 * (split.rowHeight + split.gap)
         spacing: split.gap
-        LayoutKey { label: "?123"; width: split.wide; height: split.rowHeight }
+        LayoutKey { label: "?123"; targetLayout: "symbols"; width: split.wide; height: split.rowHeight }
         Punctuation { label: "/"; shiftedText: "?"; keycode: Keycode.KEY_SLASH }
         ChangeImKey {
             width: split.pitch - split.gap
             height: split.rowHeight
             inputIconName: ""
         }
+        CtrlKey {
+            width: split.pitch - split.gap
+            height: split.rowHeight
+            keycode: Keycode.KEY_LEFTCTRL
+        }
         SpaceKey {
-            width: split.width - 6.8 * split.pitch
+            width: split.width - 7.8 * split.pitch
             height: split.rowHeight
             keycode: Keycode.KEY_SPACE
             normalColor: virtualKeyboard.charKeyNormalColor

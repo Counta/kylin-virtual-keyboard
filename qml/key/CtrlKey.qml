@@ -18,24 +18,31 @@
 import QtQuick 2.0
 import "../js/utils.js" as Utils
 
-TemporarySwitchKey {
-    id: ctrl
+SwitchKey {
     label: "Ctrl"
+    switchKeyState: virtualKeyboard.ctrlState
 
-    Binding {
-        target: ctrl
-        property: "switchKeyState"
-        value: virtualKeyboard.ctrlState
+    // Both Ctrl keys share the latch. Only the one pressed sends the release.
+    property bool ownsPress: false
+    multiPointTouchArea.onPressed: {
+        if (switchKeyState === "OPEN") {
+            virtualKeyboard.ctrlState = "NORMAL"
+            virtualKeyboard.ctrlClicked()
+            return
+        }
+        virtualKeyboard.processKeyEvent(Utils.getKeysymByKeycode(keycode), keycode,
+                                        Utils.getModifierKeyStates(), false, Date())
+        ownsPress = true
+        virtualKeyboard.ctrlState = "OPEN"
     }
-
-    Component.onCompleted: {
-        temporarySwitchKeyReleased.connect(updateCtrlState)
-        temporarySwitchKeyClicked.connect(virtualKeyboard.ctrlClicked)
-    }
-
-    function updateCtrlState(ctrlState)
-    {
-        virtualKeyboard.ctrlState = ctrlState
+    multiPointTouchArea.onCanceled: if (ownsPress) virtualKeyboard.ctrlState = "NORMAL"
+    onVisibleChanged: if (!visible && ownsPress) virtualKeyboard.ctrlState = "NORMAL"
+    onSwitchKeyStateChanged: {
+        if (ownsPress && switchKeyState === "NORMAL") {
+            ownsPress = false
+            virtualKeyboard.processKeyEvent(Utils.getKeysymByKeycode(keycode), keycode,
+                                            Utils.getModifierKeyStates() | Utils.getKeySym(label), true, Date())
+        }
     }
 
     state: virtualKeyboard.ctrlState

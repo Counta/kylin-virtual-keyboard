@@ -21,7 +21,7 @@ import QtQuick.Window 2.0
 Rectangle {
     visible: isKeyBoardLayoutVisible
 
-    readonly property bool split: !virtualKeyboard.isFloatMode && virtualKeyboard.splitDock
+    readonly property bool split: !virtualKeyboard.isFloatMode && virtualKeyboard.dockLayout !== "classic"
     width: split ? virtualKeyboard.width : parent.width
     anchors.horizontalCenter: parent.horizontalCenter
     height: virtualKeyboard.keyboardLayoutHeight
@@ -32,7 +32,8 @@ Rectangle {
 
     Loader {
         width: parent.width
-        source: parent.split
-                ? "SplitKeyboardLayout.qml" : "ClassicKeyboardLayout.qml"
+        source: !parent.split ? "ClassicKeyboardLayout.qml"
+                : virtualKeyboard.dockLayout === "symbols" ? "SymbolKeyboardLayout.qml"
+                : "SplitKeyboardLayout.qml"
     }
 }
