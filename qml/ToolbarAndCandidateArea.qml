@@ -16,6 +16,7 @@
 */
 
 import QtQuick 2.15
+import QtQuick.Controls.impl 2.15
 
 Item {
     id: strip
@@ -44,38 +45,52 @@ Item {
         visible: !!match || (virtualKeyboard.isToolbarVisible && !strip.composition && !virtualKeyboard.rawCode &&
                              virtualKeyboard.uniqueName === "rime" && manager.correction.available)
         anchors.right: parent.right
-        anchors.rightMargin: !match && strip.gutter + 1.5 * strip.unit < width ? 18 * strip.unit
+        anchors.rightMargin: !match && strip.gutter + 1.5 * strip.unit < width ? 14.5 * strip.unit
                              : strip.unit - strip.gutter
         anchors.verticalCenter: parent.verticalCenter
-        width: 18 * strip.unit
-        height: strip.height * 0.84
-        radius: virtualKeyboard.keyRadius
+        width: match ? 18 * strip.unit : height
+        height: match ? strip.height * 0.84 : Math.min(strip.height, 7 * strip.unit)
+        radius: match ? virtualKeyboard.keyRadius : height / 4
         color: correctionTap.pressed ? virtualKeyboard.actionKeyPressedColor
                : manager.correction.enabled ? (virtualKeyboard.darkMode ? "#233F5F" : "#D4E7FF")
-               : virtualKeyboard.actionKeyNormalColor
+               : "transparent"
+        Accessible.role: match ? Accessible.Button : Accessible.CheckBox
+        Accessible.name: match ? caption.text : qsTr("双拼纠错")
+        Accessible.checkable: !match
+        Accessible.checked: !match && manager.correction.enabled
+        Accessible.onPressAction: activate()
+        function activate() {
+            if (match) virtualKeyboard.applySuggestion()
+            else manager.correction.enabled = !manager.correction.enabled
+        }
+        IconImage {
+            objectName: "correctionIcon"
+            visible: !correction.match
+            anchors.centerIn: parent
+            source: "qrc:/img/spellcheck.svg"
+            sourceSize: Qt.size(4 * strip.unit, 4 * strip.unit)
+            color: !manager.correction.enabled ? virtualKeyboard.iconTint
+                   : virtualKeyboard.darkMode ? virtualKeyboard.currentIMColor : "#1262B8"
+        }
         Text {
+            id: caption
+            visible: !!correction.match
             anchors.centerIn: parent
             width: parent.width - 2 * strip.unit
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: Math.max(1, Math.round(strip.unit * 2))
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignHCenter
-            text: correction.match ? qsTr("改为 ") + correction.match.word + "\n" + correction.match.code
-                                   : qsTr("双拼纠错") + (manager.correction.enabled ? qsTr(" · 开") : qsTr(" · 关"))
+            text: correction.match ? qsTr("改为 ") + correction.match.word + "\n" + correction.match.code : ""
             font.pixelSize: Math.max(1, Math.round(strip.unit * 2.65))
-            color: !manager.correction.enabled ? virtualKeyboard.keyTextColor
-                   : virtualKeyboard.darkMode ? virtualKeyboard.currentIMColor : "#154F92"
+            color: virtualKeyboard.darkMode ? virtualKeyboard.currentIMColor : "#154F92"
         }
         MouseArea {
             id: correctionTap
             anchors.fill: parent
             property bool unchanged: false
             onPressed: unchanged = true
-            onClicked: {
-                if (!unchanged) return
-                if (correction.match) virtualKeyboard.applySuggestion()
-                else manager.correction.enabled = !manager.correction.enabled
-            }
+            onClicked: if (unchanged) correction.activate()
         }
     }
 
