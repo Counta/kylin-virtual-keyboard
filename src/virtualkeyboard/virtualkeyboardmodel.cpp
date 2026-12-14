@@ -18,6 +18,7 @@
 #include "virtualkeyboardmodel.h"
 
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMetaType>
 #include <QDBusPendingReply>
 #include "log.h"
@@ -49,6 +50,7 @@ void VirtualKeyboardModel::updateCandidateArea(
 }
 
 void VirtualKeyboardModel::selectCandidate(int index) {
+    if (!virtualKeyboardBackendInterface_) return;
     virtualKeyboardBackendInterface_->asyncCall("SelectCandidate", index);
 }
 
@@ -58,6 +60,9 @@ void VirtualKeyboardModel::setCurrentIM(const QString &imName) {
 
 void VirtualKeyboardModel::processKeyEvent(int keysym, int keycode, int state,
                                            bool isRelease, int time) {
+    // Touch cancellation and repeat callbacks may outlive the Fcitx backend.
+    // Never replay these events into a later input context.
+    if (!virtualKeyboardBackendInterface_) return;
     // TODO：未来支持全局快捷键之后需要把这里的逻辑全部去掉  hantengc
     if (keycode == 133 && isRelease && state == 64) {
         KVKBD_INFO("will change ukui menu visiblity.");
@@ -89,6 +94,12 @@ void VirtualKeyboardModel::initDBusServiceWatcher() {
             this, SLOT(backendServiceRegistered(const QString &)));
     connect(serviceWatcher_.get(), SIGNAL(serviceUnregistered(const QString &)),
             this, SLOT(backendServiceUnregistered(const QString &)));
+
+    // The backend may already be running when the keyboard restarts.
+    auto *bus = serviceWatcher_->connection().interface();
+    if (bus && bus->isServiceRegistered(virtualKeyboardBackendService).value()) {
+        backendServiceRegistered(virtualKeyboardBackendService);
+    }
 }
 
 void VirtualKeyboardModel::initVirtualKeyboardBackendInterface() {
@@ -115,9 +126,8 @@ void VirtualKeyboardModel::backendServiceUnregistered(
         return;
     }
 
-    emit backendConnectionDisconnected();
-
     virtualKeyboardBackendInterface_.reset();
+    emit backendConnectionDisconnected();
 }
 
 QString VirtualKeyboardModel::getUniqueName() const { return uniqueName_; }

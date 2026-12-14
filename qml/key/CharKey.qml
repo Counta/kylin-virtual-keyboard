@@ -17,6 +17,7 @@
 
 import QtQuick 2.0
 import QtQuick.Controls 2.0
+import QtQuick.Window 2.15
 import "../js/utils.js" as Utils
 
 BaseKey {
@@ -40,6 +41,22 @@ BaseKey {
 
     function sendKeyReleaseEvent() {
         sendKeyEvent(true);
+    }
+
+    // A preloaded keyboard survives hide. A lost touch release must not
+    // leave a repeating key running when the next input context opens.
+    Connections {
+        target: touch.Window.window
+        enabled: touch.pending || touch.sent
+        function onVisibleChanged() {
+            if (!target.visible) touch.cancelPress()
+        }
+    }
+
+    Connections {
+        target: virtualKeyboard
+        enabled: touch.pending || touch.sent
+        function onQmlImDeactivated() { touch.cancelPress() }
     }
 
     MouseArea {
@@ -100,7 +117,8 @@ BaseKey {
             }
             sent = false
         }
-        onCanceled: {
+        onCanceled: cancelPress()
+        function cancelPress() {
             keyBackground.state = "NORMAL"
             resetGlobalTimersIfNecessary()
             if (sent) sendKeyReleaseEvent()
