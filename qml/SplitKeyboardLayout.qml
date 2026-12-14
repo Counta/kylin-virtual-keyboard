@@ -44,13 +44,13 @@ Item {
                 const dy = point.y - origin.y
                 selected = dy >= letter.height * 0.32 && dy > Math.abs(point.x - origin.x)
             }
-            function sendSymbol() {
-                const key = letter.symbol
-                const modifiers = (Utils.getModifierKeyStates() & ~1) | (key[2] || 0)
-                const sym = key[0].charCodeAt(0)
-                virtualKeyboard.processKeyEvent(sym, key[1], modifiers, false, Date())
-                virtualKeyboard.processKeyEvent(sym, key[1], modifiers, true, Date())
-            }
+        }
+        onSwipeFinished: {
+            const key = letter.symbol
+            const modifiers = (Utils.getModifierKeyStates() & ~1) | (key[2] || 0)
+            const sym = key[0].charCodeAt(0)
+            virtualKeyboard.processKeyEvent(sym, key[1], modifiers, false, Date())
+            virtualKeyboard.processKeyEvent(sym, key[1], modifiers, true, Date())
         }
         keyLabel.visible: !swipe.selected
         Text {

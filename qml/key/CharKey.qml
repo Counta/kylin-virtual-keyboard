@@ -22,6 +22,7 @@ import "../js/utils.js" as Utils
 BaseKey {
     property string shiftedText
     property var swipe: null
+    signal swipeFinished()
     property color normalColor: virtualKeyboard.charKeyNormalColor
         property color pressedColor: virtualKeyboard.charKeyPressedColor
             property color hoverColor: virtualKeyboard.charKeyHoverColor
@@ -66,7 +67,7 @@ BaseKey {
             if (!pending) return
             pending = false
             if (swipe.selected) {
-                swipe.sendSymbol()
+                swipeFinished()
                 swipe.selected = false
             } else {
                 sendKeyPressEvent()
