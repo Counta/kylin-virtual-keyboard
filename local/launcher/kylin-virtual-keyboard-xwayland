@@ -1,0 +1,8 @@
+#!/bin/sh
+export QT_QPA_PLATFORM=xcb
+keyboard="$HOME/.local/libexec/kylin-compact/kylin-virtual-keyboard"
+if [ -x "$keyboard" ]; then
+    export QT_QUICK_BACKEND=software
+    exec "$keyboard" "$@"
+fi
+exec /usr/bin/kylin-virtual-keyboard-xwayland "$@"

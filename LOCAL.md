@@ -1,0 +1,20 @@
+# 麒麟键盘开发入口
+
+本地 main 从 openKylin 4.20.1.0-1 的浅克隆快照 c3f384f 开始。upstream-4.20.1.0 标记原版，local-baseline 标记迁入时的本机版本。用 git diff upstream-4.20.1.0 -- qml src 查看定制内容。
+
+## 修改位置
+
+- qml/VirtualKeyboard.qml 负责按键分发、候选反馈与未提交编码。优先采用 Fcitx 预编辑，缺失时依据虚拟按键和候选反馈补显。候选为空有可能是无效编码，混用实体键盘、分段提交仍可能不同步。
+- qml/CandidateList.qml、ToolbarAndCandidateArea.qml 和 DragBar.qml 负责候选、顶栏和拖动。src/virtualkeyboard/virtualkeyboardmodel.cpp 复用候选模型。
+- src/geometrymanager/ 和 src/virtualkeyboard/ 管理尺寸与窗口。保留原按键尺寸，顶部编码不应改变避让高度。
+- local/workarea/ 包含 Wayland 避让辅助程序和用户服务。local/launcher/ 保存本机自启项和 xcb 启动脚本，当前仅对定制版使用 Qt Quick 软件渲染。
+
+## 构建与运行
+
+从仓库根目录运行 ./local/build.sh，产物为 build/kylin-virtual-keyboard 和 build/kylin-workarea。脚本在 build 下生成独立源码副本，避免改写已纳入 Git 的翻译文件。只构建，不安装或重启。构建依赖见上游 README.md，辅助程序还使用 Qt6Widgets、Qt6DBus、xcb、xcb-shape 和 LayerShellQtInterface。
+
+本机自启项 ~/.config/autostart/kylin-virtual-keyboard.desktop 通过 ~/.local/bin/kylin-virtual-keyboard-xwayland 启动 ~/.local/libexec/kylin-compact/kylin-virtual-keyboard。用户服务 kylin-workarea.service 执行 ~/.local/libexec/kylin-workarea。保留 /usr/bin 下的原版。键盘为单实例，测试副本应使用隔离的 D-Bus 会话。
+
+## 回归检查
+
+本机横屏 2400×1600，桌面缩放 190%，键盘比例 80。迁入时浮动 1727×557，Dock 2400×557，停靠时工作区高度 1043。检查占位窗透明、收起恢复和旋转后的避让。微软双拼模拟输入 nihk，退格后应显示 nih，Esc 清空。用大候选列表复查连续按键和选词。尚需实测手指连打和竖屏体验。
